@@ -17,7 +17,7 @@
     \brief Declares the NeighborList class
 */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -621,6 +621,9 @@ class PYBIND11_EXPORT NeighborList : public Compute
 
     //! Add an exclusion for every bond in the ParticleData
     void addExclusionsFromMeshBonds();
+
+    //! Add an exclusion for every bond in the ParticleData
+    void addExclusionsFromMeshBondsDynamic();
 
     //! Add exclusions from angles
     void addExclusionsFromAngles();

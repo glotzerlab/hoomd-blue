@@ -5,7 +5,7 @@
     \brief Declares MeshGroupData
  */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -20,7 +20,7 @@
 #include "Index1D.h"
 #include "ParticleData.h"
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "BondedGroupData.cuh"
 #include "CachedAllocator.h"
 #endif
@@ -28,7 +28,7 @@
 #include <hoomd/extern/nano-signal-slot/nano_signal_slot.hpp>
 #include <memory>
 #include <type_traits>
-#ifndef __HIPCC__
+#ifndef __NVCC__
 #include <pybind11/pybind11.h>
 #endif
 
@@ -47,7 +47,7 @@ namespace hoomd
  *  \tpp group_size Size of groups
  *  \tpp name Name of element, i.e. meshbond, meshtriangle.
  */
-template<unsigned int group_size, typename Group, const char* name, typename snap>
+template<unsigned int group_size, typename Group, const char* name>
 class MeshGroupData : public BondedGroupData<group_size, Group, name, true>
     {
     public:
@@ -70,7 +70,7 @@ class MeshGroupData : public BondedGroupData<group_size, Group, name, true>
     void initializeFromTriangleSnapshot(const TriangleData::Snapshot& snapshot);
 
     //! Take a snapshot
-    std::map<unsigned int, unsigned int> takeSnapshot(snap& snapshot) const;
+    std::map<unsigned int, unsigned int> takeSnapshotBond(BondData::Snapshot& snapshot) const;
 
     //! Add a single bonded mesh group on all processors
     /*! \param g Definition of group to add
@@ -93,7 +93,7 @@ void export_MeshGroupData(pybind11::module& m,
  */
 
 //! Definition of MeshBondData
-typedef MeshGroupData<4, MeshBond, name_meshbond_data, BondData::Snapshot> MeshBondData;
+typedef MeshGroupData<4, MeshBond, name_meshbond_data> MeshBondData;
 
     } // end namespace hoomd
 #endif

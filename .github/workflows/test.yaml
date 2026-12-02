@@ -44,29 +44,33 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - config: [clang, 18, -py, 314, -mpi]
+        - config: [clang, 18, -py, 315, -mpi]
           validate: true
 
-        - config: [gcc, 14, -py, 314]
+        - config: [gcc, 14, -py, 315]
           validate: true
 
-        - config: [gcc, 14, -py, 314, -nomd]
-        - config: [gcc, 14, -py, 314, -nohpmc]
-        - config: [gcc, 14, -py, 314, -nomd, -nohpmc]
+        - config: [gcc, 14, -py, 315, -nomd]
+        - config: [gcc, 14, -py, 315, -nohpmc]
+        - config: [gcc, 14, -py, 315, -nomd, -nohpmc]
         - config: [gcc, 10, -py, 311, -mpi]
 
-        - config: [cuda, 124, -py, 314, -mpi]
+        # CUDA 13 with new python
+        - config: [cuda, 134, -py, 315, -mpi]
+          validate: true
+        - config: [cuda, 134, -py, 315]
+          validate: true
+        - config: [cuda, 134, -py, 315, -mpi, -debug]
+
+        # CUDA 12 with old python
+        - config: [cuda, 129, -py, 311, -mpi]
           validate: true
 
-        - config: [cuda, 124, -py, 314]
-          validate: true
-
-        - config: [cuda, 124, -py, 314, -mpi, -debug]
-
-        - config: [rocm, 72, -py, 313]
-        - config: [rocm, 71, -py, 313]
-        - config: [rocm, 64, -py, 313]
-
+        # Build for AMD GPUs with SCALE
+        - config: [scale-amd, 130, -py, 315]
+        - config: [scale-amd, 121, -py, 315]
+        - config: [scale-amd, 130, -py, 315, -mpi]
+        - config: [scale-amd, 121, -py, 315, -mpi]
 
   release:
     if: ${{ contains(github.event.pull_request.labels.*.name, 'release') }}
@@ -91,6 +95,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+        - config: [clang, 17, -py, 314, -mpi]
         - config: [clang, 17, -py, 313, -mpi]
         - config: [clang, 17, -py, 312, -mpi]
         - config: [clang, 16, -py, 312, -mpi]
@@ -105,7 +110,7 @@ jobs:
     name: Unit test
     if: always()
     needs: [typical]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
     - run: jq --exit-status 'all(.result == "success")' <<< '${{ toJson(needs) }}'

@@ -1,7 +1,7 @@
 // Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
-#include "hip/hip_runtime.h"
+#include <cuda_runtime.h>
 // Copyright (c) 2009-2021 The Regents of the University of Michigan
 // This file is part of the HOOMD-blue project, released under the BSD 3-Clause License.
 
@@ -53,7 +53,8 @@ __global__ void gpu_nve_step_one_kernel(Scalar4* d_pos,
                                         Scalar deltaT,
                                         bool limit,
                                         Scalar limit_val,
-                                        bool zero_force)
+                                        bool zero_force,
+                                        unsigned int n_dimensions)
     {
     // determine which particle this thread works on (MEM TRANSFER: 4 bytes)
     int work_idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -78,6 +79,10 @@ __global__ void gpu_nve_step_one_kernel(Scalar4* d_pos,
         Scalar3 accel = make_scalar3(Scalar(0.0), Scalar(0.0), Scalar(0.0));
         if (!zero_force)
             accel = d_accel[idx];
+        if (n_dimensions == 2)
+            {
+            accel.z = Scalar(0.0);
+            }
 
         // update the position (FLOPS: 15)
         Scalar3 dx = vel * deltaT + (Scalar(1.0) / Scalar(2.0)) * accel * deltaT * deltaT;
@@ -100,7 +105,7 @@ __global__ void gpu_nve_step_one_kernel(Scalar4* d_pos,
         int3 image = d_image[idx];
 
         // fix the periodic boundary conditions (FLOPS: 15)
-        box.wrap(pos, image);
+        box.wrap(pos, vel, image);
 
         // write out the results (MEM_TRANSFER: 48 bytes)
         d_pos[idx] = make_scalar4(pos.x, pos.y, pos.z, postype.w);
@@ -124,50 +129,42 @@ __global__ void gpu_nve_step_one_kernel(Scalar4* d_pos,
 
     See gpu_nve_step_one_kernel() for full documentation, this function is just a driver.
 */
-hipError_t gpu_nve_step_one(Scalar4* d_pos,
-                            Scalar4* d_vel,
-                            const Scalar3* d_accel,
-                            int3* d_image,
-                            unsigned int* d_group_members,
-                            const unsigned int group_size,
-                            const BoxDim& box,
-                            Scalar deltaT,
-                            bool limit,
-                            Scalar limit_val,
-                            bool zero_force,
-                            unsigned int block_size)
+cudaError_t gpu_nve_step_one(Scalar4* d_pos,
+                             Scalar4* d_vel,
+                             const Scalar3* d_accel,
+                             int3* d_image,
+                             unsigned int* d_group_members,
+                             const unsigned int group_size,
+                             const BoxDim& box,
+                             Scalar deltaT,
+                             bool limit,
+                             Scalar limit_val,
+                             bool zero_force,
+                             unsigned int block_size,
+                             unsigned int n_dimensions)
     {
     unsigned int max_block_size;
-    hipFuncAttributes attr;
-    hipFuncGetAttributes(&attr, (const void*)gpu_nve_step_one_kernel);
+    cudaFuncAttributes attr;
+    cudaFuncGetAttributes(&attr, (const void*)gpu_nve_step_one_kernel);
     max_block_size = attr.maxThreadsPerBlock;
 
     unsigned int run_block_size = min(block_size, max_block_size);
 
     unsigned int nwork = group_size;
 
-    // setup the grid to run the kernel
-    dim3 grid((nwork / run_block_size) + 1, 1, 1);
-    dim3 threads(run_block_size, 1, 1);
-
-    // run the kernel
-    hipLaunchKernelGGL((gpu_nve_step_one_kernel),
-                       dim3(grid),
-                       dim3(threads),
-                       0,
-                       0,
-                       d_pos,
-                       d_vel,
-                       d_accel,
-                       d_image,
-                       d_group_members,
-                       nwork,
-                       box,
-                       deltaT,
-                       limit,
-                       limit_val,
-                       zero_force);
-    return hipSuccess;
+    gpu_nve_step_one_kernel<<<(nwork / run_block_size) + 1, run_block_size>>>(d_pos,
+                                                                              d_vel,
+                                                                              d_accel,
+                                                                              d_image,
+                                                                              d_group_members,
+                                                                              nwork,
+                                                                              box,
+                                                                              deltaT,
+                                                                              limit,
+                                                                              limit_val,
+                                                                              zero_force,
+                                                                              n_dimensions);
+    return cudaSuccess;
     }
 
 //! NO_SQUISH angular part of the first half step
@@ -186,6 +183,7 @@ __global__ void gpu_nve_angular_step_one_kernel(Scalar4* d_orientation,
                                                 const unsigned int* d_group_members,
                                                 const unsigned int nwork,
                                                 Scalar deltaT,
+                                                unsigned int n_dimensions,
                                                 Scalar scale)
     {
     // determine which particle this thread works on (MEM TRANSFER: 4 bytes)
@@ -207,8 +205,8 @@ __global__ void gpu_nve_angular_step_one_kernel(Scalar4* d_orientation,
 
         // check for zero moment of inertia
         bool x_zero, y_zero, z_zero;
-        x_zero = (I.x == 0);
-        y_zero = (I.y == 0);
+        x_zero = (I.x == 0 || n_dimensions == 2);
+        y_zero = (I.y == 0 || n_dimensions == 2);
         z_zero = (I.z == 0);
 
         // ignore torque component along an axis for which the moment of inertia zero
@@ -306,45 +304,38 @@ __global__ void gpu_nve_angular_step_one_kernel(Scalar4* d_orientation,
     \param group_size Number of members in the group
     \param deltaT timestep
 */
-hipError_t gpu_nve_angular_step_one(Scalar4* d_orientation,
-                                    Scalar4* d_angmom,
-                                    const Scalar3* d_inertia,
-                                    const Scalar4* d_net_torque,
-                                    unsigned int* d_group_members,
-                                    const unsigned int group_size,
-                                    Scalar deltaT,
-                                    Scalar scale,
-                                    const unsigned int block_size)
+cudaError_t gpu_nve_angular_step_one(Scalar4* d_orientation,
+                                     Scalar4* d_angmom,
+                                     const Scalar3* d_inertia,
+                                     const Scalar4* d_net_torque,
+                                     unsigned int* d_group_members,
+                                     const unsigned int group_size,
+                                     Scalar deltaT,
+                                     unsigned int n_dimensions,
+                                     Scalar scale,
+                                     const unsigned int block_size)
     {
     unsigned int max_block_size;
-    hipFuncAttributes attr;
-    hipFuncGetAttributes(&attr, (const void*)gpu_nve_angular_step_one_kernel);
+    cudaFuncAttributes attr;
+    cudaFuncGetAttributes(&attr, (const void*)gpu_nve_angular_step_one_kernel);
     max_block_size = attr.maxThreadsPerBlock;
 
     unsigned int run_block_size = min(block_size, max_block_size);
 
     unsigned int nwork = group_size;
 
-    // setup the grid to run the kernel
-    dim3 grid((nwork / run_block_size) + 1, 1, 1);
-    dim3 threads(run_block_size, 1, 1);
+    gpu_nve_angular_step_one_kernel<<<(nwork / run_block_size) + 1, run_block_size>>>(
+        d_orientation,
+        d_angmom,
+        d_inertia,
+        d_net_torque,
+        d_group_members,
+        nwork,
+        deltaT,
+        n_dimensions,
+        scale);
 
-    // run the kernel
-    hipLaunchKernelGGL((gpu_nve_angular_step_one_kernel),
-                       dim3(grid),
-                       dim3(threads),
-                       0,
-                       0,
-                       d_orientation,
-                       d_angmom,
-                       d_inertia,
-                       d_net_torque,
-                       d_group_members,
-                       nwork,
-                       deltaT,
-                       scale);
-
-    return hipSuccess;
+    return cudaSuccess;
     }
 
 //! NO_SQUISH angular part of the second half step
@@ -363,6 +354,7 @@ __global__ void gpu_nve_angular_step_two_kernel(const Scalar4* d_orientation,
                                                 unsigned int* d_group_members,
                                                 const unsigned int nwork,
                                                 Scalar deltaT,
+                                                unsigned int n_dimensions,
                                                 Scalar scale)
     {
     // determine which particle this thread works on (MEM TRANSFER: 4 bytes)
@@ -384,8 +376,8 @@ __global__ void gpu_nve_angular_step_two_kernel(const Scalar4* d_orientation,
 
         // check for zero moment of inertia
         bool x_zero, y_zero, z_zero;
-        x_zero = (I.x == 0);
-        y_zero = (I.y == 0);
+        x_zero = (I.x == 0 || n_dimensions == 2);
+        y_zero = (I.y == 0 || n_dimensions == 2);
         z_zero = (I.z == 0);
 
         // ignore torque component along an axis for which the moment of inertia zero
@@ -414,45 +406,38 @@ __global__ void gpu_nve_angular_step_two_kernel(const Scalar4* d_orientation,
     \param group_size Number of members in the group
     \param deltaT timestep
 */
-hipError_t gpu_nve_angular_step_two(const Scalar4* d_orientation,
-                                    Scalar4* d_angmom,
-                                    const Scalar3* d_inertia,
-                                    const Scalar4* d_net_torque,
-                                    unsigned int* d_group_members,
-                                    const unsigned int group_size,
-                                    Scalar deltaT,
-                                    Scalar scale,
-                                    const unsigned int block_size)
+cudaError_t gpu_nve_angular_step_two(const Scalar4* d_orientation,
+                                     Scalar4* d_angmom,
+                                     const Scalar3* d_inertia,
+                                     const Scalar4* d_net_torque,
+                                     unsigned int* d_group_members,
+                                     const unsigned int group_size,
+                                     Scalar deltaT,
+                                     unsigned int n_dimensions,
+                                     Scalar scale,
+                                     const unsigned int block_size)
     {
     unsigned int max_block_size;
-    hipFuncAttributes attr;
-    hipFuncGetAttributes(&attr, (const void*)gpu_nve_angular_step_two_kernel);
+    cudaFuncAttributes attr;
+    cudaFuncGetAttributes(&attr, (const void*)gpu_nve_angular_step_two_kernel);
     max_block_size = attr.maxThreadsPerBlock;
 
     unsigned int run_block_size = min(block_size, max_block_size);
 
     unsigned int nwork = group_size;
 
-    // setup the grid to run the kernel
-    dim3 grid((nwork / run_block_size) + 1, 1, 1);
-    dim3 threads(run_block_size, 1, 1);
+    gpu_nve_angular_step_two_kernel<<<(nwork / run_block_size) + 1, run_block_size>>>(
+        d_orientation,
+        d_angmom,
+        d_inertia,
+        d_net_torque,
+        d_group_members,
+        nwork,
+        deltaT,
+        n_dimensions,
+        scale);
 
-    // run the kernel
-    hipLaunchKernelGGL((gpu_nve_angular_step_two_kernel),
-                       dim3(grid),
-                       dim3(threads),
-                       0,
-                       0,
-                       d_orientation,
-                       d_angmom,
-                       d_inertia,
-                       d_net_torque,
-                       d_group_members,
-                       nwork,
-                       deltaT,
-                       scale);
-
-    return hipSuccess;
+    return cudaSuccess;
     }
 
     } // end namespace kernel

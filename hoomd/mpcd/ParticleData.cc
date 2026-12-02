@@ -159,6 +159,8 @@ void mpcd::ParticleData::initializeFromSnapshot(const mpcd::ParticleDataSnapshot
                 {
                 unsigned int snap_idx = (unsigned int)(it - snapshot.position.begin());
 
+                Scalar3 v = vec_to_scalar3(snapshot.velocity[snap_idx]);
+
                 // determine domain the particle is placed into
                 Scalar3 pos = vec_to_scalar3(*it);
                 Scalar3 f = global_box->makeFraction(pos);
@@ -189,7 +191,7 @@ void mpcd::ParticleData::initializeFromSnapshot(const mpcd::ParticleDataSnapshot
                 auto wrapping_box = *global_box;
                 wrapping_box.setPeriodic(periodic);
                 int3 img = make_int3(0, 0, 0);
-                wrapping_box.wrap(pos, img, flags);
+                wrapping_box.wrap(pos, v, img, flags);
 
                 // place particle into the computational domain
                 unsigned int rank
@@ -523,20 +525,18 @@ void mpcd::ParticleData::takeSnapshot(mpcd::ParticleDataSnapshot& snapshot,
                 {
                 const auto particle = particles[idx];
 
-                // wrapped position
+                // wrapped position and velocity
                 const Scalar4 postype = particle.pos;
                 Scalar3 pos = make_scalar3(postype.x, postype.y, postype.z);
+                const Scalar4 velcell = particle.vel;
+                Scalar3 vel = make_scalar3(velcell.x, velcell.y, velcell.z);
                 int3 img = make_int3(0, 0, 0);
-                global_box->wrap(pos, img);
+                global_box->wrap(pos, vel, img);
                 snapshot.position[idx] = vec3<Scalar>(pos);
+                snapshot.velocity[idx] = vec3<Scalar>(vel);
 
                 // typeid
                 snapshot.type[idx] = __scalar_as_int(postype.w);
-
-                // velocity
-                const Scalar4 velcell = particle.vel;
-                const Scalar3 vel = make_scalar3(velcell.x, velcell.y, velcell.z);
-                snapshot.velocity[idx] = vec3<Scalar>(vel);
                 }
             }
         }
@@ -561,20 +561,18 @@ void mpcd::ParticleData::takeSnapshot(mpcd::ParticleDataSnapshot& snapshot,
             {
             const unsigned int pidx = tag_index[idx].second;
 
-            // wrapped position
+            // wrapped position and velocity
             const Scalar4 postype = h_pos.data[pidx];
             Scalar3 pos = make_scalar3(postype.x, postype.y, postype.z);
+            const Scalar4 velcell = h_vel.data[pidx];
+            Scalar3 vel = make_scalar3(velcell.x, velcell.y, velcell.z);
             int3 img = make_int3(0, 0, 0);
-            global_box->wrap(pos, img);
+            global_box->wrap(pos, vel, img);
             snapshot.position[idx] = vec3<Scalar>(pos);
+            snapshot.velocity[idx] = vec3<Scalar>(vel);
 
             // typeid
             snapshot.type[idx] = __scalar_as_int(postype.w);
-
-            // velocity
-            const Scalar4 velcell = h_vel.data[pidx];
-            const Scalar3 vel = make_scalar3(velcell.x, velcell.y, velcell.z);
-            snapshot.velocity[idx] = vec3<Scalar>(vel);
             }
         }
 
@@ -713,14 +711,14 @@ void mpcd::ParticleData::allocate(unsigned int N_max)
         GPUArray<unsigned int> remove_ids(N_max, m_exec_conf);
         m_remove_ids.swap(remove_ids);
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
         GPUFlags<unsigned int> num_remove(m_exec_conf);
         m_num_remove.swap(num_remove);
 
         // this array is used for particle migration
         GPUArray<unsigned char> remove_flags(N_max, m_exec_conf);
         m_remove_flags.swap(remove_flags);
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
         }
 #endif // ENABLE_MPI
     }
@@ -757,9 +755,9 @@ void mpcd::ParticleData::reallocate(unsigned int N_max)
         m_comm_flags_alt.resize(N_max);
         m_remove_ids.resize(N_max);
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
         m_remove_flags.resize(N_max);
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
         }
 #endif // ENABLE_MPI
     }
@@ -1108,7 +1106,7 @@ void mpcd::ParticleData::addParticles(const GPUVector<mpcd::detail::pdata_elemen
     notifySort(timestep);
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 /*!
  * \param out Buffer into which particle data is packed
  * \param mask Mask for \a m_comm_flags to determine if communication is necessary
@@ -1294,7 +1292,7 @@ void mpcd::ParticleData::addParticlesGPU(const GPUVector<mpcd::detail::pdata_ele
     invalidateCellCache();
     notifySort(timestep);
     }
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 void mpcd::ParticleData::setupMPI(std::shared_ptr<DomainDecomposition> decomposition)
     {
@@ -1302,7 +1300,7 @@ void mpcd::ParticleData::setupMPI(std::shared_ptr<DomainDecomposition> decomposi
     if (decomposition)
         m_decomposition = decomposition;
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
     if (m_exec_conf->isCUDAEnabled())
         {
         m_mark_tuner.reset(new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
@@ -1316,7 +1314,7 @@ void mpcd::ParticleData::setupMPI(std::shared_ptr<DomainDecomposition> decomposi
                                            "mpcd_pdata_add"));
         m_autotuners.insert(m_autotuners.end(), {m_mark_tuner, m_remove_tuner, m_add_tuner});
         }
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
         // create new data type for the pdata_element
         {

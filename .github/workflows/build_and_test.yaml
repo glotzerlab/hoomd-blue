@@ -45,7 +45,7 @@ env:
 
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       image: ${{ steps.set.outputs.image }}
       test_runner: ${{ steps.set.outputs.test_runner }}
@@ -87,26 +87,20 @@ jobs:
           echo 'test_docker_options=--gpus=all' >> "$GITHUB_OUTPUT"
 
           case "${{ inputs.compiler_version }}" in
-            125)
-              echo "image=nvidia/cuda:12.5.0-devel-ubuntu22.04" >> "$GITHUB_OUTPUT";;
-            124)
-              echo "image=nvidia/cuda:12.4.1-devel-ubuntu22.04" >> "$GITHUB_OUTPUT";;
-            122)
-              echo "image=nvidia/cuda:12.2.2-devel-ubuntu22.04" >> "$GITHUB_OUTPUT";;
+            134)
+              echo "image=nvidia/cuda:13.4.3-devel-ubuntu26.04" >> "$GITHUB_OUTPUT";;
+            129)
+              echo "image=nvidia/cuda:12.9.2-devel-ubuntu24.04" >> "$GITHUB_OUTPUT";;
             *)
               echo "Unknown compiler" && exit 1;;
             esac
-        elif [[ "${{ inputs.compiler_family }}" == "rocm" ]]
+        elif [[ "${{ inputs.compiler_family }}" == "scale-amd" ]]
         then
-          echo "rocm=rocm${{ inputs.compiler_version }}" >> "$GITHUB_OUTPUT"
-
           case "${{ inputs.compiler_version }}" in
-            72)
-              echo "image=rocm/dev-ubuntu-24.04:7.2-complete" >> "$GITHUB_OUTPUT";;
-            71)
-              echo "image=rocm/dev-ubuntu-24.04:7.1.1-complete" >> "$GITHUB_OUTPUT";;
-            64)
-              echo "image=rocm/dev-ubuntu-24.04:6.4.2-complete" >> "$GITHUB_OUTPUT";;
+            130)
+              echo "image=spectralcompute/scale:13.0.2-devel-ubuntu24.04-1.7.5" >> "$GITHUB_OUTPUT";;
+            121)
+              echo "image=spectralcompute/scale:12.1.0-devel-ubuntu24.04-1.7.5" >> "$GITHUB_OUTPUT";;
             *)
               echo "Unknown compiler" && exit 1;;
             esac
@@ -120,6 +114,7 @@ jobs:
     runs-on: ${{ fromJson(inputs.build_runner) }}
     container:
       image: ${{ needs.prepare.outputs.image }}
+      options: -e SCALE_LICENSE_ACCEPT=1
 
     steps:
     - name: "Show inputs"
@@ -129,20 +124,20 @@ jobs:
     - name: Clean HOME
       run: ( shopt -s dotglob nullglob; rm -rf $HOME/* )
     - name: Install git
-      if: ${{ startsWith(needs.prepare.outputs.image, 'nvidia') || startsWith(needs.prepare.outputs.image, 'rocm') }}
+      if: ${{ startsWith(needs.prepare.outputs.image, 'nvidia') || startsWith(needs.prepare.outputs.image, 'spectralcompute') }}
       run: |
         apt-get update
         apt-get install git --yes
     - name: Checkout
-      uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         path: code
         submodules: true
 
     - name: Create Python Environment
-      uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+      uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
       with:
-        pixi-version: v0.69.0
+        pixi-version: v0.84.2
         cache: false
         environments: py${{ inputs.python }}
         activate-environment: true
@@ -160,6 +155,26 @@ jobs:
         echo "CC='clang'-${{ inputs.compiler_version }}" >> "$GITHUB_ENV"
         echo "CXX='clang++'-${{ inputs.compiler_version }}" >> "$GITHUB_ENV"
 
+    - name: Set GPU target (SCALE)
+      if: ${{ inputs.compiler_family == 'scale-amd' }}
+      run: |
+        source /opt/scale/bin/scaleenv gfx90a
+        echo "CUDA_DIR=${CUDA_DIR}" >> "$GITHUB_ENV"
+        echo "CUDA_HOME=${CUDA_HOME}" >> "$GITHUB_ENV"
+        echo "CUDA_PATH=${CUDA_PATH}" >> "$GITHUB_ENV"
+        echo "CUDA_ROOT=${CUDA_ROOT}" >> "$GITHUB_ENV"
+        echo "CUDA_CXX=${CUDA_CXX}" >> "$GITHUB_ENV"
+        echo "CUDACXX=${CUDACXX}" >> "$GITHUB_ENV"
+        echo "CUCC=${CUCC}" >> "$GITHUB_ENV"
+        echo "CUDA_INC_DIR=${CUDA_INC_DIR}" >> "$GITHUB_ENV"
+        echo "PATH=${PATH}" >> "$GITHUB_ENV"
+        echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+        echo "LIBRARY_PATH=${LIBRARY_PATH}" >> "$GITHUB_ENV"
+        echo "CPATH=${CPATH}" >> "$GITHUB_ENV"
+        echo "CUDA_BIN_PATH=${CUDA_BIN_PATH}" >> "$GITHUB_ENV"
+        echo "AMD_DEBUG=${AMD_DEBUG}" >> "$GITHUB_ENV"
+        echo "SCALE_ENV=${SCALE_ENV}" >> "$GITHUB_ENV"
+
     - name: Treat warnings as errors
       if: ${{ !inputs.release }}
       run: |
@@ -175,21 +190,17 @@ jobs:
                                -DENABLE_MPI=${ENABLE_MPI:-"OFF"} \
                                -DBUILD_MD=${BUILD_MD:-"ON"} \
                                -DBUILD_MPCD=${BUILD_MPCD:-"ON"} \
-                               -DBUILD_METAL=${BUILD_MD:-"ON"} \
                                -DBUILD_HPMC=${BUILD_HPMC:-"ON"} \
-                               -DHOOMD_GPU_PLATFORM=${HOOMD_GPU_PLATFORM} \
-                               -DCUDA_ARCH_LIST="60;70" \
+                               -DCMAKE_CUDA_ARCHITECTURES="80" \
                                -DCMAKE_INSTALL_PREFIX=${GITHUB_WORKSPACE}/install \
                                -DPLUGINS=""
       env:
-        ENABLE_GPU: ${{ contains(inputs.config, 'cuda') || contains(inputs.config, 'rocm') }}
+        ENABLE_GPU: ${{ contains(inputs.config, 'cuda') || contains(inputs.config, 'scale-amd') }}
         ENABLE_MPI: ${{ contains(inputs.config, 'mpi') }}
         BUILD_MD: ${{ !contains(inputs.config, 'nomd') }}
-        BUILD_MPCD: ${{ !contains(inputs.config, 'nomd') && inputs.compiler_family != 'rocm' }}
+        BUILD_MPCD: ${{ !contains(inputs.config, 'nomd') }}
         BUILD_HPMC: ${{ !contains(inputs.config, 'nohpmc') }}
         BUILD_DEBUG: ${{ contains(inputs.config, 'debug') }}
-        HOOMD_GPU_PLATFORM: ${{ inputs.compiler_family == 'rocm' && 'HIP' || 'CUDA' }}
-        CMAKE_PREFIX_PATH: /opt/rocm-7.2.0:/opt/rocm-7.1.1:/opt/rocm-6.4.2
 
     - name: Build
       run: ninja install -j $(($(getconf _NPROCESSORS_ONLN) + 2)) -k 0
@@ -205,13 +216,13 @@ jobs:
       run: tar --use-compress-program='zstd -10 -T0' -cvf install.tar install
 
     - name: 'Upload build'
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: build-${{ inputs.config }}-${{ github.sha }}
         path: build.tar
         retention-days: 7
     - name: 'Upload install'
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: install-${{ inputs.config }}-${{ github.sha }}
         path: install.tar
@@ -219,7 +230,7 @@ jobs:
 
   test:
     needs: [prepare, build]
-    if: ${{ inputs.compiler_family != 'rocm' }}
+    if: ${{ inputs.compiler_family != 'scale-amd' }}
     runs-on: ${{ fromJson(needs.prepare.outputs.test_runner) }}
     container:
       image: ${{ needs.prepare.outputs.image }}
@@ -236,14 +247,14 @@ jobs:
         apt-get update
         apt-get install git --yes
     - name: Checkout
-      uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         path: code
 
     - name: Create Python Environment
-      uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+      uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
       with:
-        pixi-version: v0.69.0
+        pixi-version: v0.84.2
         cache: false
         environments: py${{ inputs.python }}
         activate-environment: true
@@ -254,7 +265,7 @@ jobs:
         echo "PYTHONPATH=$GITHUB_WORKSPACE/install" >> $GITHUB_ENV
 
     - name: Download install
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: install-${{ inputs.config }}-${{ github.sha }}
     - name: Untar install
@@ -327,7 +338,7 @@ jobs:
         echo "LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu" >> $GITHUB_ENV
 
     - name: Download build
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: build-${{ inputs.config }}-${{ github.sha }}
     - name: Untar build
