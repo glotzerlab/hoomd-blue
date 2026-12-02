@@ -1,7 +1,13 @@
 # Copyright (c) 2009-2026 The Regents of the University of Michigan.
 # Part of HOOMD-blue, released under the BSD 3-Clause License.
 
-"""MD updaters."""
+"""MD updaters.
+
+.. invisible-code-block: python
+
+    simulation = hoomd.util.make_example_simulation()
+
+"""
 
 from hoomd.md import _md
 import hoomd
