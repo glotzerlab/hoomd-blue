@@ -222,28 +222,28 @@ class TestReverseNonequilibriumShearFlow:
             snap.particles.velocity[4] = [1.0, -2.0, 4.0]
             snap.particles.velocity[5] = [3.0, -4.0, -1.0]
 
-            # set up simulation
-            flow = hoomd.md.update.ReverseNonequilibriumShearFlow(
-                trigger=1,
-                filter=hoomd.filter.Type(["A"]),
-                num_swaps=1,
-                slab_width=1.0,
-                target_momentum=2.0,
-            )
-            sim = simulation_factory(snap)
-            sim.operations.integrator = hoomd.md.Integrator(dt=0.09)
-            sim.operations.updaters.append(flow)
-            sim.run(1)
+        # set up simulation
+        flow = hoomd.md.update.ReverseNonequilibriumShearFlow(
+            trigger=1,
+            filter=hoomd.filter.Type(["A"]),
+            num_swaps=1,
+            slab_width=1.0,
+            target_momentum=2.0,
+        )
+        sim = simulation_factory(snap)
+        sim.operations.integrator = hoomd.md.Integrator(dt=0.09)
+        sim.operations.updaters.append(flow)
+        sim.run(1)
 
-            snap = sim.state.get_snapshot()
-            if snap.communicator.rank == 0:
-                # if particles of type A are filtered, B won't be swapped
-                assert np.allclose(snap.particles.velocity[0], [-2.0, 2.0, 1.0])
-                assert np.allclose(snap.particles.velocity[1], [2.0, -1.0, 2.0])
-                assert np.allclose(snap.particles.velocity[2], [-9.0, 4.0, 5.0])
-                assert np.allclose(snap.particles.velocity[3], [1.0, 1.0, 3.0])
-                assert np.allclose(snap.particles.velocity[4], [-1.0, -2.0, 4.0])
-                assert np.allclose(snap.particles.velocity[5], [3, -4.0, -1.0])
+        snap = sim.state.get_snapshot()
+        if snap.communicator.rank == 0:
+            # if particles of type A are filtered, B won't be swapped
+            assert np.allclose(snap.particles.velocity[0], [-2.0, 2.0, 1.0])
+            assert np.allclose(snap.particles.velocity[1], [2.0, -1.0, 2.0])
+            assert np.allclose(snap.particles.velocity[2], [-9.0, 4.0, 5.0])
+            assert np.allclose(snap.particles.velocity[3], [1.0, 1.0, 3.0])
+            assert np.allclose(snap.particles.velocity[4], [-1.0, -2.0, 4.0])
+            assert np.allclose(snap.particles.velocity[5], [3, -4.0, -1.0])
 
     def test_logging(self):
         logging_check(
