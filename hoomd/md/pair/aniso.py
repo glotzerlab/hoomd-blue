@@ -699,6 +699,7 @@ class ALJ(AnisotropicPair):
                 contact_ratio_i=0.15,
                 contact_ratio_j=0.15,
                 average_simplices=True,
+                central=True,
                 len_keys=2,
             ),
         )

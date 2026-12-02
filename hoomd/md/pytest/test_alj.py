@@ -255,6 +255,31 @@ def test_central_alpha_parity(simulation_factory, two_particle_snapshot_factory)
         np.testing.assert_allclose(results[0][1], results[1][1], rtol=1e-6)
 
 
+@pytest.mark.parametrize("alpha", [0, 1])
+def test_central_off(simulation_factory, two_particle_snapshot_factory, alpha):
+    """With central=False only the contact term contributes."""
+    contact_ratio = 0.15
+    gap = 0.1
+    r = 2 * SPHERE_RADIUS + gap
+    _, alj = _two_body_alj(
+        simulation_factory,
+        two_particle_snapshot_factory,
+        r,
+        SPHERE,
+        {
+            **SPHERE_PARAMS,
+            "alpha": alpha,
+            "contact_ratio_i": contact_ratio,
+            "contact_ratio_j": contact_ratio,
+            "central": False,
+        },
+    )
+
+    contact_sigma = contact_ratio * SPHERE_PARAMS["sigma_i"]
+    assert _wca(gap, contact_sigma) > 0
+    np.testing.assert_allclose(alj.energy, _wca(gap, contact_sigma), rtol=1e-6)
+
+
 def test_default_shape_still_allows_setting():
     """Ensure setting the default shape for an ALJ still allows the shape to be
     set for specific types."""
