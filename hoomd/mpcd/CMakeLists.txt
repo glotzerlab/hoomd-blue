@@ -15,7 +15,6 @@ set(_mpcd_sources
     ManualVirtualParticleFiller.cc
     ParallelPlateGeometryFiller.cc
     PlanarPoreGeometryFiller.cc
-    ReverseNonequilibriumShearFlow.cc
     Sorter.cc
     SRDCollisionMethod.cc
     StreamingMethod.cc
