@@ -604,47 +604,36 @@ template<unsigned int ndim> class EvaluatorPairALJ
                 = Scalar(0.5) * (_params.contact_sigma_i + _params.contact_sigma_j);
             Scalar contact_sphere_diameter_sq = contact_sphere_diameter * contact_sphere_diameter;
 
-            // The energy for the central potential must be rescaled by the
-            // orientations (encoded in the a and b vectors).
+            // m_ij depends on the orientations (encoded in the a and b vectors)
             Scalar k1 = sqrt(dot(a, a));
             Scalar k2 = sqrt(dot(dr + b, dr + b));
-            Scalar rho = sigma12
-                         / (r - (k1 - Scalar(0.5) * _params.sigma_i)
-                            - (k2 - Scalar(0.5) * _params.sigma_j));
+            Scalar m_ij
+                = (k1 - Scalar(0.5) * _params.sigma_i) + (k2 - Scalar(0.5) * _params.sigma_j);
+            // d is the radially shifted distance, and the distance used for
+            // calculating energy, force and cutoff checks. This lets us drop
+            // the scaled epsilon from both calculations.
+            Scalar d = r - m_ij;
+            Scalar rho = sigma12 / d;
             Scalar invr_rsq = rho * rho;
             Scalar invr_6 = invr_rsq * invr_rsq * invr_rsq;
-            Scalar numer
-                = (invr_6 * invr_6 - invr_6) - (_params.alpha % 2 == 0 ? SHIFT_RHO_DIFF : 0);
-
-            invr_rsq = sigma12_sq / rsq;
-            invr_6 = invr_rsq * invr_rsq * invr_rsq;
             Scalar invr_12 = invr_6 * invr_6;
-            Scalar denom = invr_12 - invr_6 - (_params.alpha % 2 == 0 ? SHIFT_RHO_DIFF : 0);
-            Scalar scale_factor = denom != 0 ? (numer / denom) : 1;
-
             Scalar four_epsilon = Scalar(4.0) * _params.epsilon;
-            Scalar four_scaled_epsilon = four_epsilon;
-            if (_params.alpha % 2 == 0)
-                {
-                four_scaled_epsilon = four_epsilon * scale_factor;
-                }
 
             // We must compute the central LJ force if we are including the
             // attractive component. For pure repulsive (WCA), we only need
             // to compute it if we are within the limited cutoff.
             Scalar f_scalar = 0;
             pair_eng = 0;
-            if ((_params.alpha % 2 != 0) || (rsq < TWO_P_13 * sigma12_sq))
+            if ((_params.alpha % 2 != 0) || (d * d < TWO_P_13 * sigma12_sq))
                 {
                 // Compute force and energy from LJ formula.
-                pair_eng += four_scaled_epsilon * (invr_12 - invr_6);
-                f_scalar
-                    = four_scaled_epsilon * (Scalar(12.0) * invr_12 - Scalar(6.0) * invr_6) / r;
+                pair_eng += four_epsilon * (invr_12 - invr_6);
+                f_scalar = four_epsilon * (Scalar(12.0) * invr_12 - Scalar(6.0) * invr_6) / d;
 
-                // For the WCA case
+                // For the WCA case, which is turned on for the central term when alpha is even.
                 if (_params.alpha % 2 == 0)
                     {
-                    pair_eng -= four_scaled_epsilon * SHIFT_RHO_DIFF;
+                    pair_eng -= four_epsilon * SHIFT_RHO_DIFF;
                     }
                 }
 
