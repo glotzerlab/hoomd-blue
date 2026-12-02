@@ -186,7 +186,7 @@ def test_central_wca_energy_octahedron_tips(
 
     d = r - 2 * (vertex_distance - insphere_diameter / 2)
     assert _wca(d, insphere_diameter) > 0
-    assert np.isclose(alj.energy, _wca(d, insphere_diameter), rtol=1e-6)
+    np.testing.assert_allclose(alj.energy, _wca(d, insphere_diameter), rtol=1e-6)
 
 
 def test_central_wca_force_is_energy_derivative(
@@ -250,7 +250,7 @@ def test_central_alpha_parity(simulation_factory, two_particle_snapshot_factory)
         )
         results[alpha] = (alj.energy, alj.forces)
 
-    assert np.isclose(results[0][0] - results[1][0], 1.0, rtol=1e-6)
+    np.testing.assert_allclose(results[0][0] - results[1][0], 1.0, rtol=1e-6)
     if sim.device.communicator.rank == 0:
         np.testing.assert_allclose(results[0][1], results[1][1], rtol=1e-6)
 
