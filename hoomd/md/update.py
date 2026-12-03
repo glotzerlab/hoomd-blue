@@ -83,7 +83,7 @@ class ReverseNonequilibriumShearFlow(Updater):
             apply this updater.
 
         trigger (hoomd.trigger.trigger_like): Select the time steps on which to
-            to swap momentum.
+            swap momentum.
 
         num_swaps (int): Maximum number of pairs to swap per update.
 
