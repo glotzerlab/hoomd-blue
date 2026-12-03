@@ -337,7 +337,7 @@ void Communicator::GroupCommunicator<group_data>::migrateGroups(bool incomplete,
                 // exchange particle data
                 if (n_send_groups[ineigh])
                     {
-                    MPI_Isend(&m_ranks_sendbuf.front() + h_begin.data[ineigh],
+                    MPI_Isend(m_ranks_sendbuf.data() + h_begin.data[ineigh],
                               int(n_send_groups[ineigh] * sizeof(rank_element_t)),
                               MPI_BYTE,
                               neighbor,
@@ -349,7 +349,7 @@ void Communicator::GroupCommunicator<group_data>::migrateGroups(bool incomplete,
 
                 if (n_recv_groups[ineigh])
                     {
-                    MPI_Irecv(&m_ranks_recvbuf.front() + offs[ineigh],
+                    MPI_Irecv(m_ranks_recvbuf.data() + offs[ineigh],
                               int(n_recv_groups[ineigh] * sizeof(rank_element_t)),
                               MPI_BYTE,
                               neighbor,
@@ -361,7 +361,7 @@ void Communicator::GroupCommunicator<group_data>::migrateGroups(bool incomplete,
                 }
 
             std::vector<MPI_Status> stats(reqs.size());
-            MPI_Waitall((unsigned int)reqs.size(), &reqs.front(), &stats.front());
+            MPI_Waitall((unsigned int)reqs.size(), reqs.data(), stats.data());
             }
 
             {
@@ -666,7 +666,7 @@ void Communicator::GroupCommunicator<group_data>::migrateGroups(bool incomplete,
                 // exchange particle data
                 if (n_send_groups[ineigh])
                     {
-                    MPI_Isend(&m_groups_sendbuf.front() + h_begin.data[ineigh],
+                    MPI_Isend(m_groups_sendbuf.data() + h_begin.data[ineigh],
                               int(n_send_groups[ineigh] * sizeof(group_element_t)),
                               MPI_BYTE,
                               neighbor,
@@ -678,7 +678,7 @@ void Communicator::GroupCommunicator<group_data>::migrateGroups(bool incomplete,
 
                 if (n_recv_groups[ineigh])
                     {
-                    MPI_Irecv(&m_groups_recvbuf.front() + offs[ineigh],
+                    MPI_Irecv(m_groups_recvbuf.data() + offs[ineigh],
                               int(n_recv_groups[ineigh] * sizeof(group_element_t)),
                               MPI_BYTE,
                               neighbor,
@@ -690,7 +690,7 @@ void Communicator::GroupCommunicator<group_data>::migrateGroups(bool incomplete,
                 }
 
             std::vector<MPI_Status> stats(reqs.size());
-            MPI_Waitall((unsigned int)reqs.size(), &reqs.front(), &stats.front());
+            MPI_Waitall((unsigned int)reqs.size(), reqs.data(), stats.data());
             }
 
         // use a std::map, i.e. single-key, to filter out duplicate groups in input buffer
@@ -1046,14 +1046,14 @@ void Communicator::GroupCommunicator<group_data>::exchangeGhostGroups(
                       send_neighbor,
                       0,
                       m_comm.m_mpi_comm,
-                      &reqs[0]);
+                      reqs);
             MPI_Irecv(&num_recv_ghosts,
                       sizeof(unsigned int),
                       MPI_BYTE,
                       recv_neighbor,
                       0,
                       m_comm.m_mpi_comm,
-                      &reqs[1]);
+                      reqs + 1);
             MPI_Waitall(2, reqs, status);
 
             // append ghosts at the end of particle data array
@@ -1067,35 +1067,35 @@ void Communicator::GroupCommunicator<group_data>::exchangeGhostGroups(
 
                 // exchange group data, write directly to the particle data arrays
                 {
-                MPI_Isend(&plan_copybuf.front(),
+                MPI_Isend(plan_copybuf.data(),
                           int(num_copy_ghosts * sizeof(unsigned int)),
                           MPI_BYTE,
                           send_neighbor,
                           1,
                           m_comm.m_mpi_comm,
-                          &reqs[0]);
-                MPI_Irecv(&group_plan.front() + start_idx,
+                          reqs);
+                MPI_Irecv(group_plan.data() + start_idx,
                           int(num_recv_ghosts * sizeof(unsigned int)),
                           MPI_BYTE,
                           recv_neighbor,
                           1,
                           m_comm.m_mpi_comm,
-                          &reqs[1]);
+                          reqs + 1);
 
-                MPI_Isend(&m_groups_sendbuf.front(),
+                MPI_Isend(m_groups_sendbuf.data(),
                           int(num_copy_ghosts * sizeof(typename group_data::packed_t)),
                           MPI_BYTE,
                           send_neighbor,
                           2,
                           m_comm.m_mpi_comm,
-                          &reqs[2]);
-                MPI_Irecv(&m_groups_recvbuf.front(),
+                          reqs + 2);
+                MPI_Irecv(m_groups_recvbuf.data(),
                           int(num_recv_ghosts * sizeof(typename group_data::packed_t)),
                           MPI_BYTE,
                           recv_neighbor,
                           2,
                           m_comm.m_mpi_comm,
-                          &reqs[3]);
+                          reqs + 3);
                 MPI_Waitall(4, reqs, status);
                 }
 
@@ -1180,7 +1180,8 @@ Communicator::Communicator(std::shared_ptr<SystemDefinition> sysdef,
     : m_sysdef(sysdef), m_pdata(sysdef->getParticleData()), m_meshdef(NULL),
       m_exec_conf(m_pdata->getExecConf()), m_mpi_comm(m_exec_conf->getMPICommunicator()),
       m_decomposition(decomposition), m_is_communicating(false), m_force_migrate(false),
-      m_nneigh(0), m_n_unique_neigh(0), m_pos_copybuf(m_exec_conf), m_charge_copybuf(m_exec_conf),
+      m_nneigh(0), m_n_unique_neigh(0), m_pos_copybuf(m_exec_conf),
+      m_ghost_array_sendbuf(m_exec_conf), m_charge_copybuf(m_exec_conf),
       m_diameter_copybuf(m_exec_conf), m_body_copybuf(m_exec_conf), m_image_copybuf(m_exec_conf),
       m_velocity_copybuf(m_exec_conf), m_orientation_copybuf(m_exec_conf),
       m_angmom_copybuf(m_exec_conf), m_inertia_copybuf(m_exec_conf), m_plan_copybuf(m_exec_conf),
@@ -1687,9 +1688,9 @@ void Communicator::migrateParticles()
 
         unsigned int n_send_ptls = (unsigned int)m_sendbuf.size();
 
-        MPI_Isend(&n_send_ptls, 1, MPI_UNSIGNED, send_neighbor, 0, m_mpi_comm, &m_reqs[0]);
-        MPI_Irecv(&n_recv_ptls, 1, MPI_UNSIGNED, recv_neighbor, 0, m_mpi_comm, &m_reqs[1]);
-        MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+        MPI_Isend(&n_send_ptls, 1, MPI_UNSIGNED, send_neighbor, 0, m_mpi_comm, m_reqs.data());
+        MPI_Irecv(&n_recv_ptls, 1, MPI_UNSIGNED, recv_neighbor, 0, m_mpi_comm, m_reqs.data() + 1);
+        MPI_Waitall(2, m_reqs.data(), m_stats.data());
 
         // Resize receive buffer
         m_recvbuf.resize(n_recv_ptls);
@@ -1697,21 +1698,21 @@ void Communicator::migrateParticles()
         // exchange particle data
         m_reqs.resize(2);
         m_stats.resize(2);
-        MPI_Isend(&m_sendbuf.front(),
+        MPI_Isend(m_sendbuf.data(),
                   n_send_ptls,
                   m_mpi_pdata_element,
                   send_neighbor,
                   1,
                   m_mpi_comm,
-                  &m_reqs[0]);
-        MPI_Irecv(&m_recvbuf.front(),
+                  m_reqs.data());
+        MPI_Irecv(m_recvbuf.data(),
                   n_recv_ptls,
                   m_mpi_pdata_element,
                   recv_neighbor,
                   1,
                   m_mpi_comm,
-                  &m_reqs[1]);
-        MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                  m_reqs.data() + 1);
+        MPI_Waitall(2, m_reqs.data(), m_stats.data());
 
         // wrap received particles across a global boundary back into global box
         const BoxDim shifted_box = getShiftedBox();
@@ -1719,9 +1720,10 @@ void Communicator::migrateParticles()
             {
             detail::pdata_element& p = m_recvbuf[idx];
             Scalar4& postype = p.pos;
+            Scalar4& vel = p.vel;
             int3& image = p.image;
 
-            shifted_box.wrap(postype, image);
+            shifted_box.wrap(postype, vel, image);
             }
 
         // remove particles that were sent and fill particle data with received particles
@@ -2089,7 +2091,7 @@ void Communicator::exchangeGhosts()
         m_reqs.push_back(req);
 
         m_stats.resize(2);
-        MPI_Waitall((unsigned int)m_reqs.size(), &m_reqs.front(), &m_stats.front());
+        MPI_Waitall((unsigned int)m_reqs.size(), m_reqs.data(), m_stats.data());
 
         // append ghosts at the end of particle data array
         unsigned int start_idx = m_pdata->getN() + m_pdata->getNGhosts();
@@ -2385,13 +2387,16 @@ void Communicator::exchangeGhosts()
                 }
 
             m_stats.resize(m_reqs.size());
-            MPI_Waitall((unsigned int)m_reqs.size(), &m_reqs.front(), &m_stats.front());
+            MPI_Waitall((unsigned int)m_reqs.size(), m_reqs.data(), m_stats.data());
             }
 
         // wrap particle positions
-        if (flags[comm_flag::position])
+        if (flags[comm_flag::position] || flags[comm_flag::velocity])
             {
             ArrayHandle<Scalar4> h_pos(m_pdata->getPositions(),
+                                       access_location::host,
+                                       access_mode::readwrite);
+            ArrayHandle<Scalar4> h_vel(m_pdata->getVelocities(),
                                        access_location::host,
                                        access_mode::readwrite);
             ArrayHandle<int3> h_image(m_pdata->getImages(),
@@ -2403,10 +2408,18 @@ void Communicator::exchangeGhosts()
             for (unsigned int idx = start_idx; idx < start_idx + m_num_recv_ghosts[dir]; idx++)
                 {
                 Scalar4& pos = h_pos.data[idx];
+                int3& img = h_image.data[idx];
 
                 // wrap particles received across a global boundary
-                int3& img = h_image.data[idx];
-                shifted_box.wrap(pos, img);
+                if (flags[comm_flag::velocity])
+                    {
+                    Scalar4& vel = h_vel.data[idx];
+                    shifted_box.wrap(pos, vel, img);
+                    }
+                else
+                    {
+                    shifted_box.wrap(pos, img);
+                    }
                 }
             }
 
@@ -2620,7 +2633,7 @@ void Communicator::exchangeGhosts()
             m_reqs.push_back(req);
 
             m_stats.resize(m_reqs.size());
-            MPI_Waitall((unsigned int)m_reqs.size(), &m_reqs.front(), &m_stats.front());
+            MPI_Waitall((unsigned int)m_reqs.size(), m_reqs.data(), m_stats.data());
 
             // append ghosts at the end of particle data array
             unsigned int start_idx_plan = n_ghosts_init + n_reverse_ghosts_recv;
@@ -2691,7 +2704,7 @@ void Communicator::exchangeGhosts()
                 m_reqs.push_back(req);
 
                 m_stats.resize(m_reqs.size());
-                MPI_Waitall((unsigned int)m_reqs.size(), &m_reqs.front(), &m_stats.front());
+                MPI_Waitall((unsigned int)m_reqs.size(), m_reqs.data(), m_stats.data());
                 }
 
             } // end dir loop
@@ -2860,15 +2873,15 @@ void Communicator::beginUpdateGhosts(uint64_t timestep)
                       send_neighbor,
                       1,
                       m_mpi_comm,
-                      &m_reqs[0]);
+                      m_reqs.data());
             MPI_Irecv(h_pos.data + start_idx,
                       (unsigned int)(m_num_recv_ghosts[dir] * sizeof(Scalar4)),
                       MPI_BYTE,
                       recv_neighbor,
                       1,
                       m_mpi_comm,
-                      &m_reqs[1]);
-            MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                      m_reqs.data() + 1);
+            MPI_Waitall(2, m_reqs.data(), m_stats.data());
             }
 
         if (flags[comm_flag::velocity])
@@ -2890,15 +2903,15 @@ void Communicator::beginUpdateGhosts(uint64_t timestep)
                       send_neighbor,
                       2,
                       m_mpi_comm,
-                      &m_reqs[0]);
+                      m_reqs.data());
             MPI_Irecv(h_vel.data + start_idx,
                       (unsigned int)(m_num_recv_ghosts[dir] * sizeof(Scalar4)),
                       MPI_BYTE,
                       recv_neighbor,
                       2,
                       m_mpi_comm,
-                      &m_reqs[1]);
-            MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                      m_reqs.data() + 1);
+            MPI_Waitall(2, m_reqs.data(), m_stats.data());
             }
 
         if (flags[comm_flag::orientation])
@@ -2920,15 +2933,15 @@ void Communicator::beginUpdateGhosts(uint64_t timestep)
                       send_neighbor,
                       3,
                       m_mpi_comm,
-                      &m_reqs[0]);
+                      m_reqs.data());
             MPI_Irecv(h_orientation.data + start_idx,
                       (unsigned int)(m_num_recv_ghosts[dir] * sizeof(Scalar4)),
                       MPI_BYTE,
                       recv_neighbor,
                       3,
                       m_mpi_comm,
-                      &m_reqs[1]);
-            MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                      m_reqs.data() + 1);
+            MPI_Waitall(2, m_reqs.data(), m_stats.data());
             }
 
         if (flags[comm_flag::angmom])
@@ -2950,20 +2963,23 @@ void Communicator::beginUpdateGhosts(uint64_t timestep)
                       send_neighbor,
                       4,
                       m_mpi_comm,
-                      &m_reqs[0]);
+                      m_reqs.data());
             MPI_Irecv(h_angmom.data + start_idx,
                       (unsigned int)(m_num_recv_ghosts[dir] * sizeof(Scalar4)),
                       MPI_BYTE,
                       recv_neighbor,
                       4,
                       m_mpi_comm,
-                      &m_reqs[1]);
-            MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                      m_reqs.data() + 1);
+            MPI_Waitall(2, m_reqs.data(), m_stats.data());
             }
         // wrap particle positions (only if copying positions)
-        if (flags[comm_flag::position])
+        if (flags[comm_flag::position] || flags[comm_flag::velocity])
             {
             ArrayHandle<Scalar4> h_pos(m_pdata->getPositions(),
+                                       access_location::host,
+                                       access_mode::readwrite);
+            ArrayHandle<Scalar4> h_vel(m_pdata->getVelocities(),
                                        access_location::host,
                                        access_mode::readwrite);
 
@@ -2971,13 +2987,103 @@ void Communicator::beginUpdateGhosts(uint64_t timestep)
             for (unsigned int idx = start_idx; idx < start_idx + m_num_recv_ghosts[dir]; idx++)
                 {
                 Scalar4& pos = h_pos.data[idx];
+                int3 img = make_int3(0, 0, 0);
 
                 // wrap particles received across a global boundary
-                int3 img = make_int3(0, 0, 0);
-                shifted_box.wrap(pos, img);
+                if (flags[comm_flag::velocity])
+                    {
+                    Scalar4& vel = h_vel.data[idx];
+                    shifted_box.wrap(pos, vel, img);
+                    }
+                else
+                    {
+                    shifted_box.wrap(pos, img);
+                    }
                 }
             }
 
+        } // end dir loop
+    }
+
+//! Forward a per-particle array from owned particles to their ghost copies
+void Communicator::updateGhostArray(GPUArray<Scalar4>& data)
+    {
+    m_exec_conf->msg->notice(7) << "Communicator: update ghost array" << std::endl;
+
+    if (data.getNumElements() < m_pdata->getN() + m_pdata->getNGhosts())
+        {
+        throw std::runtime_error("Array passed to updateGhostArray() is too small for the "
+                                 "local particles and ghosts.");
+        }
+
+    unsigned int num_tot_recv_ghosts = 0; // total number of ghosts received
+
+    for (unsigned int dir = 0; dir < 6; dir++)
+        {
+        if (!isCommunicating(dir))
+            continue;
+
+        // copy the data of the ghosts to send into the send buffer. Ghosts received in a
+        // previous stage are written to the array below and can be forwarded here.
+        m_ghost_array_sendbuf.resize(m_num_copy_ghosts[dir]);
+            {
+            ArrayHandle<Scalar4> h_data(data, access_location::host, access_mode::read);
+            ArrayHandle<unsigned int> h_copy_ghosts(m_copy_ghosts[dir],
+                                                    access_location::host,
+                                                    access_mode::read);
+            ArrayHandle<unsigned int> h_rtag(m_pdata->getRTags(),
+                                             access_location::host,
+                                             access_mode::read);
+            ArrayHandle<Scalar4> h_sendbuf(m_ghost_array_sendbuf,
+                                           access_location::host,
+                                           access_mode::overwrite);
+
+            for (unsigned int ghost_idx = 0; ghost_idx < m_num_copy_ghosts[dir]; ghost_idx++)
+                {
+                unsigned int idx = h_rtag.data[h_copy_ghosts.data[ghost_idx]];
+
+                assert(idx < m_pdata->getN() + m_pdata->getNGhosts());
+
+                h_sendbuf.data[ghost_idx] = h_data.data[idx];
+                }
+            }
+
+        unsigned int send_neighbor = m_decomposition->getNeighborRank(dir);
+
+        // we receive from the direction opposite to the one we send to
+        unsigned int recv_neighbor;
+        if (dir % 2 == 0)
+            recv_neighbor = m_decomposition->getNeighborRank(dir + 1);
+        else
+            recv_neighbor = m_decomposition->getNeighborRank(dir - 1);
+
+        unsigned int start_idx = m_pdata->getN() + num_tot_recv_ghosts;
+        num_tot_recv_ghosts += m_num_recv_ghosts[dir];
+
+        m_reqs.resize(2);
+        m_stats.resize(2);
+
+        ArrayHandle<Scalar4> h_data(data, access_location::host, access_mode::readwrite);
+        ArrayHandle<Scalar4> h_sendbuf(m_ghost_array_sendbuf,
+                                       access_location::host,
+                                       access_mode::read);
+
+        // exchange the data, write directly to the ghost entries of the array
+        MPI_Isend(h_sendbuf.data,
+                  (unsigned int)(m_num_copy_ghosts[dir] * sizeof(Scalar4)),
+                  MPI_BYTE,
+                  send_neighbor,
+                  5,
+                  m_mpi_comm,
+                  &m_reqs[0]);
+        MPI_Irecv(h_data.data + start_idx,
+                  (unsigned int)(m_num_recv_ghosts[dir] * sizeof(Scalar4)),
+                  MPI_BYTE,
+                  recv_neighbor,
+                  5,
+                  m_mpi_comm,
+                  &m_reqs[1]);
+        MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
         } // end dir loop
     }
 
@@ -3217,8 +3323,8 @@ void Communicator::updateNetForce(uint64_t timestep)
 
         if (flags[comm_flag::net_force])
             {
-            m_reqs.clear();
-            m_stats.clear();
+            m_reqs.resize(2);
+            m_stats.resize(2);
 
             ArrayHandle<Scalar4> h_netforce(m_pdata->getNetForce(),
                                             access_location::host,
@@ -3234,15 +3340,15 @@ void Communicator::updateNetForce(uint64_t timestep)
                       send_neighbor,
                       1,
                       m_mpi_comm,
-                      &m_reqs[0]);
+                      m_reqs.data());
             MPI_Irecv(h_netforce.data + start_idx,
                       (unsigned int)(m_num_recv_ghosts[dir] * sizeof(Scalar4)),
                       MPI_BYTE,
                       recv_neighbor,
                       1,
                       m_mpi_comm,
-                      &m_reqs[1]);
-            MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                      m_reqs.data() + 1);
+            MPI_Waitall(2, m_reqs.data(), m_stats.data());
             }
 
         // We add new particle data for reverse ghosts after the particle data already received, so
@@ -3276,7 +3382,7 @@ void Communicator::updateNetForce(uint64_t timestep)
                           send_neighbor,
                           2,
                           m_mpi_comm,
-                          &m_reqs[0]);
+                          m_reqs.data());
                 MPI_Irecv(h_netforce_reverse_recvbuf.data + start_idx_reverse,
                           (unsigned int)((m_num_recv_local_ghosts_reverse[dir]
                                           + m_num_recv_forward_ghosts_reverse[dir])
@@ -3285,8 +3391,8 @@ void Communicator::updateNetForce(uint64_t timestep)
                           recv_neighbor,
                           2,
                           m_mpi_comm,
-                          &m_reqs[1]);
-                MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                          m_reqs.data() + 1);
+                MPI_Waitall(2, m_reqs.data(), m_stats.data());
                 }
 
             // Add forces
@@ -3342,15 +3448,15 @@ void Communicator::updateNetForce(uint64_t timestep)
                       send_neighbor,
                       2,
                       m_mpi_comm,
-                      &m_reqs[0]);
+                      m_reqs.data());
             MPI_Irecv(h_nettorque.data + start_idx,
                       (unsigned int)(m_num_recv_ghosts[dir] * sizeof(Scalar4)),
                       MPI_BYTE,
                       recv_neighbor,
                       2,
                       m_mpi_comm,
-                      &m_reqs[1]);
-            MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                      m_reqs.data() + 1);
+            MPI_Waitall(2, m_reqs.data(), m_stats.data());
             }
 
         if (flags[comm_flag::net_virial])
@@ -3372,15 +3478,15 @@ void Communicator::updateNetForce(uint64_t timestep)
                       send_neighbor,
                       3,
                       m_mpi_comm,
-                      &m_reqs[0]);
+                      m_reqs.data());
             MPI_Irecv(h_netvirial_recvbuf.data,
                       (unsigned int)(6 * m_num_recv_ghosts[dir] * sizeof(Scalar)),
                       MPI_BYTE,
                       recv_neighbor,
                       3,
                       m_mpi_comm,
-                      &m_reqs[1]);
-            MPI_Waitall(2, &m_reqs.front(), &m_stats.front());
+                      m_reqs.data() + 1);
+            MPI_Waitall(2, m_reqs.data(), m_stats.data());
             }
 
         if (flags[comm_flag::net_virial])

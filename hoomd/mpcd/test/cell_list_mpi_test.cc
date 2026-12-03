@@ -2,9 +2,9 @@
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "hoomd/mpcd/CellList.h"
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/mpcd/CellListGPU.h"
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 #include "hoomd/Communicator.h"
 #include "hoomd/SnapshotSystemData.h"
@@ -1912,7 +1912,7 @@ UP_TEST(mpcd_cell_list_back_communication_test_2Drank)
         make_scalar3(0, 0, 0));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! dimension test case for MPCD CellListGPU class
 UP_TEST(mpcd_cell_list_gpu_dimensions)
     {
@@ -2124,4 +2124,4 @@ UP_TEST(mpcd_cell_list_gpu_back_communication_test_2Drank)
         make_scalar3(8.0, 8.0, 8.0),
         make_scalar3(0, 0, 0));
     }
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU

@@ -1,6 +1,61 @@
 Change Log
 ==========
 
+8.x
+---
+
+Next release
+^^^^^^^^^^^^^^^^^^^^
+
+*Added*
+
+* Make Helfrich mesh potential MPI executable (#2392).
+
+*Changed*
+
+* Convert all GPU kernels from HIP to CUDA (#2350).
+
+*Deprecated*
+
+*Removed*
+
+*Fixed*
+
+* Fix use of uninitialized memory in ``nlist.Tree`` on the GPU (#2350).
+* Prevent out of bounds shared memory access when using ``FIRE`` on the GPU (#2350).
+* Prevent out of bounds shared memory access when using ``Langevin`` on the GPU (#2350).
+* Prevent particles from being lost when using ``hoomd.md.deform.LeesEdwardsBoxDeformer`` with MPI domain decomposition (#2399).
+
+7.x
+---
+
+7.2.2 (2026-11-09)
+^^^^^^^^^^^^^^^^^^^^
+
+*Fixed*
+
+* Setting ``typeparamdict`` defaults no longer fails for ``hoomd.hpmc.pair.Step`` and other classes that use ``hoomd.data.typeconverter.OnlyIf`` (#2386).
+
+7.2.1 (2026-10-30)
+^^^^^^^^^^^^^^^^^^^^
+
+*Changed*
+
+* Support 2D systems with ``hoomd.md.external.field.Periodic`` (#2349).
+
+*Fixed*
+
+* Fixed bug in calculating Helfrich forces (#2376).
+
+7.2.0 (2026-09-22)
+^^^^^^^^^^^^^^^^^^^^
+
+*Added*
+
+* Add ``hoomd.md.deformer`` which provides an interface for applying time-dependent changes to the box in MD simulations (#2122).
+* Add ``hoomd.md.deformer.LeesEdwardsBoxDeformer`` which applies Lees-Edwards boundary conditions (bulk shear flow) in MD simulations (#2122).
+* Add active matter tutorial.
+
 7.1.2 (2026-08-11)
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -28,9 +83,6 @@ Change Log
 * Fixed incorrect smart default behavior for sequences and numpy arrays (#2292).
 * Prevent motion in the z direction on the first step after starting a simulation (#2303).
 * Prevent rigid bodies from rotating out of the plane in 2D simulations (#2303).
-
-Recent releases
----------------
 
 7.0.1 (2026-04-08)
 ^^^^^^^^^^^^^^^^^^^^
@@ -73,6 +125,9 @@ rotation angles in HOOMD-blue 2.0–6.x and in 7.0+ for comparison:
 
 * Fixed Helfrich equation in the docs (#2242)
 * Build with Eigen 5.x (#2261)
+
+6.x
+---
 
 6.1.1 (2026-02-19)
 ^^^^^^^^^^^^^^^^^^^^

@@ -43,6 +43,15 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
     GPUArray<Scalar> tmp_sigma(m_pdata->getMaxN(), m_exec_conf);
 
     m_sigma.swap(tmp_sigma);
+
+#ifdef ENABLE_MPI
+    if (m_sysdef->isDomainDecomposed())
+        {
+        auto comm_weak = m_sysdef->getCommunicator();
+        assert(comm_weak.lock());
+        m_comm = comm_weak.lock();
+        }
+#endif
     }
 
 HelfrichMeshForceCompute::~HelfrichMeshForceCompute()
@@ -86,12 +95,83 @@ pybind11::dict HelfrichMeshForceCompute::getParams(std::string type)
     return params;
     }
 
+void HelfrichMeshForceCompute::resizeSigmaArrays()
+    {
+    const size_t n_tot = m_pdata->getN() + m_pdata->getNGhosts();
+
+    // sigma is recomputed in every time step, so the old values can be discarded
+    if (m_sigma.getNumElements() < n_tot)
+        {
+        GPUArray<Scalar> tmp_sigma(m_pdata->getMaxN(), m_exec_conf);
+        m_sigma.swap(tmp_sigma);
+        }
+
+    if (m_sigma_dash.getNumElements() < n_tot)
+        {
+        GPUArray<Scalar3> tmp_sigma_dash(m_pdata->getMaxN(), m_exec_conf);
+        m_sigma_dash.swap(tmp_sigma_dash);
+        }
+    }
+
+void HelfrichMeshForceCompute::communicateSigma()
+    {
+#ifdef ENABLE_MPI
+    if (!m_comm)
+        return;
+
+    const unsigned int n_local = m_pdata->getN();
+    const unsigned int n_tot = n_local + m_pdata->getNGhosts();
+
+    if (m_sigma_comm.getNumElements() < n_tot)
+        {
+        GPUArray<Scalar4> tmp_sigma_comm(m_pdata->getMaxN(), m_exec_conf);
+        m_sigma_comm.swap(tmp_sigma_comm);
+        }
+
+        {
+        ArrayHandle<Scalar> h_sigma(m_sigma, access_location::host, access_mode::read);
+        ArrayHandle<Scalar3> h_sigma_dash(m_sigma_dash, access_location::host, access_mode::read);
+        ArrayHandle<Scalar4> h_sigma_comm(m_sigma_comm,
+                                          access_location::host,
+                                          access_mode::overwrite);
+
+        for (unsigned int i = 0; i < n_local; i++)
+            {
+            h_sigma_comm.data[i] = make_scalar4(h_sigma_dash.data[i].x,
+                                                h_sigma_dash.data[i].y,
+                                                h_sigma_dash.data[i].z,
+                                                h_sigma.data[i]);
+            }
+        }
+
+    m_comm->updateGhostArray(m_sigma_comm);
+
+        {
+        ArrayHandle<Scalar> h_sigma(m_sigma, access_location::host, access_mode::readwrite);
+        ArrayHandle<Scalar3> h_sigma_dash(m_sigma_dash,
+                                          access_location::host,
+                                          access_mode::readwrite);
+        ArrayHandle<Scalar4> h_sigma_comm(m_sigma_comm, access_location::host, access_mode::read);
+
+        for (unsigned int i = n_local; i < n_tot; i++)
+            {
+            h_sigma_dash.data[i] = make_scalar3(h_sigma_comm.data[i].x,
+                                                h_sigma_comm.data[i].y,
+                                                h_sigma_comm.data[i].z);
+            h_sigma.data[i] = h_sigma_comm.data[i].w;
+            }
+        }
+#endif
+    }
+
 /*! Actually perform the force computation
     \param timestep Current time step
  */
 void HelfrichMeshForceCompute::computeForces(uint64_t timestep)
     {
+    resizeSigmaArrays();
     precomputeParameter();
+    communicateSigma();
 
     assert(m_pdata);
     // access the particle data arrays
@@ -308,10 +388,18 @@ void HelfrichMeshForceCompute::computeForces(uint64_t timestep)
         dsigma_c = (dsigma_hat_ac * rsqac + dsigma_hat_bc * rsqbc) / 4;
         dsigma_d = (dsigma_hat_ad * rsqad + dsigma_hat_bd * rsqbd) / 4;
 
-        Scalar dsigma_dash_a = dot(dsigma_hat_ac, dac) + dot(dsigma_hat_ad, dad) + sigma_hat_ab;
-        Scalar dsigma_dash_b = dot(dsigma_hat_bc, dbc) + dot(dsigma_hat_bd, dbd) - sigma_hat_ab;
-        Scalar dsigma_dash_c = -dot(dsigma_hat_ac, dac) - dot(dsigma_hat_bc, dbc);
-        Scalar dsigma_dash_d = -dot(dsigma_hat_ad, dad) - dot(dsigma_hat_bd, dbd);
+        // sigma_dash . d(sigma_dash)/d(dab) for each vertex of the triangle pair. Since sigma_dash
+        // is a vector, its derivative is a matrix. Multiplying it by sigma_dash gives
+        // sigma_hat * sigma_dash plus (sigma_dash . d_xy) * grad(sigma_hat) for every weight that
+        // depends on dab.
+        Scalar3 g_a = sigma_hat_ab * sigma_dash_a + dot(sigma_dash_a, dac) * dsigma_hat_ac
+                      + dot(sigma_dash_a, dad) * dsigma_hat_ad;
+        Scalar3 g_b = -sigma_hat_ab * sigma_dash_b + dot(sigma_dash_b, dbc) * dsigma_hat_bc
+                      + dot(sigma_dash_b, dbd) * dsigma_hat_bd;
+        Scalar3 g_c
+            = -dot(sigma_dash_c, dac) * dsigma_hat_ac - dot(sigma_dash_c, dbc) * dsigma_hat_bc;
+        Scalar3 g_d
+            = -dot(sigma_dash_d, dad) * dsigma_hat_ad - dot(sigma_dash_d, dbd) * dsigma_hat_bd;
 
         Scalar inv_sigma_a = 1.0 / sigma_a;
         Scalar inv_sigma_b = 1.0 / sigma_b;
@@ -323,22 +411,10 @@ void HelfrichMeshForceCompute::computeForces(uint64_t timestep)
         Scalar sigma_dash_c2 = 0.5 * dot(sigma_dash_c, sigma_dash_c) * inv_sigma_c * inv_sigma_c;
         Scalar sigma_dash_d2 = 0.5 * dot(sigma_dash_d, sigma_dash_d) * inv_sigma_d * inv_sigma_d;
 
-        Scalar3 Fa;
-
-        Fa.x = dsigma_dash_a * inv_sigma_a * sigma_dash_a.x - sigma_dash_a2 * dsigma_a.x;
-        Fa.x += (dsigma_dash_b * inv_sigma_b * sigma_dash_b.x - sigma_dash_b2 * dsigma_b.x);
-        Fa.x += (dsigma_dash_c * inv_sigma_c * sigma_dash_c.x - sigma_dash_c2 * dsigma_c.x);
-        Fa.x += (dsigma_dash_d * inv_sigma_d * sigma_dash_d.x - sigma_dash_d2 * dsigma_d.x);
-
-        Fa.y = dsigma_dash_a * inv_sigma_a * sigma_dash_a.y - sigma_dash_a2 * dsigma_a.y;
-        Fa.y += (dsigma_dash_b * inv_sigma_b * sigma_dash_b.y - sigma_dash_b2 * dsigma_b.y);
-        Fa.y += (dsigma_dash_c * inv_sigma_c * sigma_dash_c.y - sigma_dash_c2 * dsigma_c.y);
-        Fa.y += (dsigma_dash_d * inv_sigma_d * sigma_dash_d.y - sigma_dash_d2 * dsigma_d.y);
-
-        Fa.z = dsigma_dash_a * inv_sigma_a * sigma_dash_a.z - sigma_dash_a2 * dsigma_a.z;
-        Fa.z += (dsigma_dash_b * inv_sigma_b * sigma_dash_b.z - sigma_dash_b2 * dsigma_b.z);
-        Fa.z += (dsigma_dash_c * inv_sigma_c * sigma_dash_c.z - sigma_dash_c2 * dsigma_c.z);
-        Fa.z += (dsigma_dash_d * inv_sigma_d * sigma_dash_d.z - sigma_dash_d2 * dsigma_d.z);
+        Scalar3 Fa = -(g_a * inv_sigma_a - sigma_dash_a2 * dsigma_a)
+                     - (g_b * inv_sigma_b - sigma_dash_b2 * dsigma_b)
+                     - (g_c * inv_sigma_c - sigma_dash_c2 * dsigma_c)
+                     - (g_d * inv_sigma_d - sigma_dash_d2 * dsigma_d);
 
         unsigned int meshbond_type = m_mesh_data->getMeshBondData()->getTypeByIndex(i);
 

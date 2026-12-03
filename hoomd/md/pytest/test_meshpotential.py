@@ -157,24 +157,9 @@ def get_mesh_potential_args_forces_and_energies():
     ]
     BendingRigidity_energies = [8, 40, 1200]
     Helfrich_forces = [
-        [
-            [-12.710842, 0.0, 8.987922],
-            [12.710842, 0.0, 8.987922],
-            [0.0, -12.710842, -8.987922],
-            [0.0, 12.710842, -8.987922],
-        ],
-        [
-            [-254.216837, 0.0, 179.758449],
-            [254.216837, 0.0, 179.758449],
-            [0.0, -254.216837, -179.758449],
-            [0.0, 254.216837, -179.758449],
-        ],
-        [
-            [-1271.084184, 0.0, 898.792246],
-            [1271.084184, 0.0, 898.792246],
-            [0.0, -1271.084184, -898.792246],
-            [0.0, 1271.084184, -898.792246],
-        ],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
     ]
     Helfrich_energies = [9.237604, 184.752086, 923.760431]
 
@@ -274,14 +259,6 @@ def get_mesh_potential_args_forces_and_energies():
     )
 
 
-def _skip_if_helfrich_mpi(sim, pair_potential):
-    """Determines if the simulation is able to run this pair potential."""
-    if sim.device.communicator.num_ranks > 1 and issubclass(
-        pair_potential, hoomd.md.mesh.bending.Helfrich
-    ):
-        pytest.skip("Cannot run Helfrich with MPI")
-
-
 @pytest.fixture(scope="session")
 def tetrahedron_snapshot_factory(device):
     def make_snapshot(d=1.0, particle_types=["A"], L=20):
@@ -348,8 +325,6 @@ def test_after_attaching(
     mesh_potential = mesh_potential_cls(mesh)
     mesh_potential.params["mesh"] = potential_kwargs
 
-    _skip_if_helfrich_mpi(sim, mesh_potential_cls)
-
     integrator = hoomd.md.Integrator(dt=0.005)
 
     integrator.forces.append(mesh_potential)
@@ -392,8 +367,6 @@ def test_multiple_types(
 
     mesh_potential = mesh_potential_cls(mesh)
     mesh_potential.params.default = potential_kwargs
-
-    _skip_if_helfrich_mpi(sim, mesh_potential_cls)
 
     integrator = hoomd.md.Integrator(dt=0.005)
 
@@ -532,8 +505,6 @@ def test_forces_and_energies(
     mesh_potential.params["mesh"] = potential_kwargs
     mesh_potential.params["patch"] = potential_kwargs
 
-    _skip_if_helfrich_mpi(sim, mesh_potential_cls)
-
     integrator = hoomd.md.Integrator(dt=0.005)
 
     integrator.forces.append(mesh_potential)
@@ -634,23 +605,3 @@ def test_auto_detach_simulation(simulation_factory, tetrahedron_snapshot_factory
     del integrator.forces[0]
     assert not mesh._attached
     assert mesh._cpp_obj is None
-
-
-def test_helfrich_mpi_error(simulation_factory, tetrahedron_snapshot_factory):
-    sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
-    mesh = hoomd.mesh.Mesh()
-    mesh.triangulation = dict(type_ids=[0, 0], triangles=[[0, 1, 2], [0, 2, 3]])
-
-    helfrich = hoomd.md.mesh.bending.Helfrich(mesh)
-    helfrich.params["mesh"] = dict(k=1)
-
-    integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich])
-
-    integrator.methods.append(
-        hoomd.md.methods.Langevin(kT=1, filter=hoomd.filter.All())
-    )
-    sim.operations.integrator = integrator
-
-    if sim.device.communicator.num_ranks > 1:
-        with pytest.raises(NotImplementedError):
-            sim.run(0)

@@ -100,7 +100,7 @@ __global__ void srd_rotate(Scalar4* d_vel,
                            Scalar4* d_vel_ghosts,
                            const unsigned int* d_embed_group,
                            const unsigned int* d_embed_cell_ids,
-                           const double4* d_cell_vel,
+                           const RequiredDouble4* d_cell_vel,
                            const double3* d_rotvec,
                            const double cos_a,
                            const double one_minus_cos_a,
@@ -157,7 +157,7 @@ __global__ void srd_rotate(Scalar4* d_vel,
         }
 
     // subtract average velocity
-    const double4 avg_vel = d_cell_vel[cell];
+    const RequiredDouble4 avg_vel = d_cell_vel[cell];
     vel.x -= avg_vel.x;
     vel.y -= avg_vel.y;
     vel.z -= avg_vel.z;
@@ -287,7 +287,7 @@ cudaError_t srd_rotate(Scalar4* d_vel,
                        Scalar4* d_vel_ghosts,
                        const unsigned int* d_embed_group,
                        const unsigned int* d_embed_cell_ids,
-                       const double4* d_cell_vel,
+                       const RequiredDouble4* d_cell_vel,
                        const double3* d_rotvec,
                        const double angle,
                        const double* d_factors,
