@@ -67,7 +67,8 @@ package where they reside.
 ## Execution model
 
 HOOMD-blue implements all operations on the CPU and GPU. The CPU implementation is vanilla C++, and
-the GPU implementation uses HIP to support both AMD and NVIDIA GPUs. The `ExecutionConfiguration`
+the GPU implementation is CUDA. Compile with `nvcc` for NVIDIA GPUs or with the
+[SCALE](https://scale-lang.com/) compiler for AMD GPUs. The `ExecutionConfiguration`
 class selects the device (CPU, GPU, or multiple GPUs) and configures global execution options. Each
 operation class that needs to know the device configuration is given a shared pointer to the
 `ExecutionConfiguration` - most classes store this in the member variable `m_exec_conf`.

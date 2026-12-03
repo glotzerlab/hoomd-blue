@@ -191,6 +191,7 @@ def get_mesh_potential_args_forces_and_energies():
         ],
     ]
     Helfrich_energies = [9.237604, 184.752086, 923.760431, 0, 32.22625]
+
     AreaConservation_forces = [
         [
             [0.94380349, 0.0, -0.66736985],
@@ -547,6 +548,7 @@ def test_forces_and_energies(
     mesh.triangulation = dict(type_ids=type_ids, triangles=triangles)
 
     mesh_potential = mesh_potential_cls(mesh)
+
     if issubclass(mesh_potential_cls, hoomd.md.mesh.bending.Helfrich):
         mesh_potential.params["A"] = potential_kwargs
     else:
