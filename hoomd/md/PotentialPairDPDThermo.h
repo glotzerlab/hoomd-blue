@@ -205,7 +205,6 @@ template<class evaluator> void PotentialPairDPDThermo<evaluator>::computeForces(
 
             // compute the force and potential energy
             Scalar force_divr = Scalar(0.0);
-            Scalar force_divr_cons = Scalar(0.0);
             Scalar pair_eng = Scalar(0.0);
             evaluator eval(rsq, rcutsq, param);
 
@@ -220,8 +219,7 @@ template<class evaluator> void PotentialPairDPDThermo<evaluator>::computeForces(
             eval.setRDotV(rdotv);
             eval.setT(currentTemp);
 
-            bool evaluated
-                = eval.evalForceEnergyThermo(force_divr, force_divr_cons, pair_eng, energy_shift);
+            bool evaluated = eval.evalForceEnergyThermo(force_divr, pair_eng, energy_shift);
 
             if (evaluated)
                 {

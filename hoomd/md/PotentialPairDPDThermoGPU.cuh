@@ -271,7 +271,6 @@ __global__ void gpu_compute_dpd_forces_kernel(Scalar4* d_force,
 
                 // evaluate the potential
                 Scalar force_divr = Scalar(0.0);
-                Scalar force_divr_cons = Scalar(0.0);
                 Scalar pair_eng = Scalar(0.0);
 
                 // Special Potential Pair DPD Requirements
@@ -282,7 +281,7 @@ __global__ void gpu_compute_dpd_forces_kernel(Scalar4* d_force,
                 eval.setRDotV(rdotv);
                 eval.setT(d_T);
 
-                eval.evalForceEnergyThermo(force_divr, force_divr_cons, pair_eng, energy_shift);
+                eval.evalForceEnergyThermo(force_divr, pair_eng, energy_shift);
 
                 // calculate the virial (FLOPS: 3)
                 if (compute_virial)
