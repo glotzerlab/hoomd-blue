@@ -50,7 +50,7 @@ class PYBIND11_EXPORT ReverseNonequilibriumShearFlow : public Updater
     void update(uint64_t timestep) override;
 
     //! Get the maximum number of swapped pairs
-    Scalar getNumSwap() const
+    unsigned int getNumSwap() const
         {
         return m_num_swap;
         }
