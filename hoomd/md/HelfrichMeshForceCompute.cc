@@ -256,7 +256,6 @@ void HelfrichMeshForceCompute::communicateSigma()
 #endif
     }
 
-
 /*! Actually perform the force computation
     \param timestep Current time step
  */
