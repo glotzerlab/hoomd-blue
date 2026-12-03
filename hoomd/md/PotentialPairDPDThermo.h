@@ -223,7 +223,6 @@ template<class evaluator> void PotentialPairDPDThermo<evaluator>::computeForces(
 
             if (evaluated)
                 {
-                // compute the virial (FLOPS: 2)
                 Scalar pair_virial[6];
                 const Scalar force_div2r = Scalar(0.5) * force_divr;
                 pair_virial[0] = dx.x * dx.x * force_div2r;
@@ -234,7 +233,6 @@ template<class evaluator> void PotentialPairDPDThermo<evaluator>::computeForces(
                 pair_virial[5] = dx.z * dx.z * force_div2r;
 
                 // add the force, potential energy and virial to the particle i
-                // (FLOPS: 8)
                 fi += dx * force_divr;
                 pei += pair_eng * Scalar(0.5);
                 for (unsigned int l = 0; l < 6; l++)

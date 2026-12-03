@@ -206,8 +206,6 @@ class EvaluatorPairDPDThermoLJ
        true, the potential must be shifted so that V(r) is continuous at the cutoff \note There is
        no need to check if rsq < rcutsq in this method. Cutoff tests are performed in PotentialPair.
 
-
-
         \return True if they are evaluated or false if they are not because we are beyond the cutoff
     */
 

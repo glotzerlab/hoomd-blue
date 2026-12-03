@@ -295,7 +295,7 @@ __global__ void gpu_compute_dpd_forces_kernel(Scalar4* d_force,
                     virial[5] += dx.z * dx.z * force_div2r;
                     }
 
-                // add up the force vector components (FLOPS: 7)
+                // add up the force vector components
                 force.x += dx.x * force_divr;
                 force.y += dx.y * force_divr;
                 force.z += dx.z * force_divr;

@@ -209,10 +209,10 @@ class EvaluatorPairDPDThermoDPD
 
     //! Evaluate the force and energy using the thermostat
     /*! \param force_divr Output parameter to write the computed force divided by r.
-        \param pair_eng Output parameter to write the computed pair energy \param energy_shift
+        \param pair_eng Output parameter to write the computed pair energy
+        \param energy_shift
        Ignored. DPD always goes to 0 at the cutoff. \note There is no need to check if rsq < rcutsq
        in this method. Cutoff tests are performed in PotentialPair.
-
 
         \return True if they are evaluated or false if they are not because we are beyond the cutoff
     */
