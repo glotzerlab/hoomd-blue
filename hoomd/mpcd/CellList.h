@@ -16,6 +16,7 @@
 #include "CellThermoTypes.h"
 #include "CommunicatorUtilities.h"
 #include "ParticleData.h"
+#include "RequiredDouble.h"
 
 #include "hoomd/Compute.h"
 #include "hoomd/GPUFlags.h"
@@ -62,7 +63,7 @@ class PYBIND11_EXPORT CellList : public Compute
         }
 
     //! Get the cell velocities from the last call to compute
-    const GPUArray<double4>& getCellVelocities() const
+    const GPUArray<RequiredDouble4>& getCellVelocities() const
         {
         return m_cell_vel;
         }
@@ -337,11 +338,11 @@ class PYBIND11_EXPORT CellList : public Compute
 
     uint3 m_origin_idx; //!< Origin as a global index
 
-    GPUVector<double4> m_cell_vel;     //!< Average velocity of a cell + cell mass
-    GPUVector<double> m_cell_energy;   //!< Kinetic energy
-    GPUVector<double> m_cell_temp;     //!< Unscaled temperature
-    GPUArray<double> m_net_properties; //!< Scalar properties of the system
-    bool m_needs_net_reduce;           //!< Flag if a net reduction is necessary
+    GPUVector<RequiredDouble4> m_cell_vel; //!< Average velocity of a cell + cell mass
+    GPUVector<double> m_cell_energy;       //!< Kinetic energy
+    GPUVector<double> m_cell_temp;         //!< Unscaled temperature
+    GPUArray<double> m_net_properties;     //!< Scalar properties of the system
+    bool m_needs_net_reduce;               //!< Flag if a net reduction is necessary
 
     Nano::Signal<mpcd::detail::ThermoFlags()> m_flag_signal; //!< Signal for requested flags
     mpcd::detail::ThermoFlags m_flags;                       //!< Requested thermo flags

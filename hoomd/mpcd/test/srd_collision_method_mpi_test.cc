@@ -4,10 +4,10 @@
 #include "hoomd/mpcd/Communicator.h"
 #include "hoomd/mpcd/SRDCollisionMethod.h"
 #include "utils.h"
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/mpcd/CommunicatorGPU.h"
 #include "hoomd/mpcd/SRDCollisionMethodGPU.h"
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 #include "hoomd/Communicator.h"
 #include "hoomd/SnapshotSystemData.h"
@@ -108,9 +108,9 @@ void srd_collision_method_basic_test(std::shared_ptr<ExecutionConfiguration> exe
         ArrayHandle<double3> h_rotvec(collide->getRotationVectors(),
                                       access_location::host,
                                       access_mode::read);
-        ArrayHandle<double4> h_cell_vel(cl->getCellVelocities(),
-                                        access_location::host,
-                                        access_mode::read);
+        ArrayHandle<mpcd::RequiredDouble4> h_cell_vel(cl->getCellVelocities(),
+                                                      access_location::host,
+                                                      access_mode::read);
         for (unsigned int i = 0; i < pdata_4->getN(); ++i)
             {
             // all rotation vectors should be unit norm
@@ -192,9 +192,9 @@ void srd_collision_method_basic_test(std::shared_ptr<ExecutionConfiguration> exe
         ArrayHandle<double3> h_rotvec(collide->getRotationVectors(),
                                       access_location::host,
                                       access_mode::read);
-        ArrayHandle<double4> h_cell_vel(cl->getCellVelocities(),
-                                        access_location::host,
-                                        access_mode::read);
+        ArrayHandle<mpcd::RequiredDouble4> h_cell_vel(cl->getCellVelocities(),
+                                                      access_location::host,
+                                                      access_mode::read);
 
         // communicate the rot_vec that is relevant to the particles
         Scalar3 rot_vec;
@@ -493,7 +493,7 @@ UP_TEST(srd_collision_method_thermostat)
     srd_collision_method_thermostat_test<mpcd::SRDCollisionMethod>(
         std::make_shared<ExecutionConfiguration>(ExecutionConfiguration::CPU));
     }
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! basic test case for MPCD SRDCollisionMethodGPU class
 UP_TEST(srd_collision_method_basic_gpu)
     {
@@ -511,4 +511,4 @@ UP_TEST(srd_collision_method_thermostat_gpu)
     srd_collision_method_thermostat_test<mpcd::SRDCollisionMethodGPU>(
         std::make_shared<ExecutionConfiguration>(ExecutionConfiguration::GPU));
     }
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU

@@ -549,9 +549,9 @@ void celllist_thermo_basic_test(std::shared_ptr<ExecutionConfiguration> exec_con
         ArrayHandle<unsigned int> h_cell_np(cl->getCellSizeArray(),
                                             access_location::host,
                                             access_mode::read);
-        ArrayHandle<double4> h_avg_vel(cl->getCellVelocities(),
-                                       access_location::host,
-                                       access_mode::read);
+        ArrayHandle<mpcd::RequiredDouble4> h_avg_vel(cl->getCellVelocities(),
+                                                     access_location::host,
+                                                     access_mode::read);
         ArrayHandle<double> h_cell_energy(cl->getCellEnergies(),
                                           access_location::host,
                                           access_mode::read);
@@ -609,9 +609,9 @@ void celllist_thermo_basic_test(std::shared_ptr<ExecutionConfiguration> exec_con
         ArrayHandle<unsigned int> h_cell_np(cl->getCellSizeArray(),
                                             access_location::host,
                                             access_mode::read);
-        ArrayHandle<double4> h_avg_vel(cl->getCellVelocities(),
-                                       access_location::host,
-                                       access_mode::read);
+        ArrayHandle<mpcd::RequiredDouble4> h_avg_vel(cl->getCellVelocities(),
+                                                     access_location::host,
+                                                     access_mode::read);
         ArrayHandle<double> h_cell_energy(cl->getCellEnergies(),
                                           access_location::host,
                                           access_mode::read);
@@ -676,9 +676,9 @@ void celllist_thermo_basic_test(std::shared_ptr<ExecutionConfiguration> exec_con
         ArrayHandle<unsigned int> h_cell_np(cl->getCellSizeArray(),
                                             access_location::host,
                                             access_mode::read);
-        ArrayHandle<double4> h_avg_vel(cl->getCellVelocities(),
-                                       access_location::host,
-                                       access_mode::read);
+        ArrayHandle<mpcd::RequiredDouble4> h_avg_vel(cl->getCellVelocities(),
+                                                     access_location::host,
+                                                     access_mode::read);
         ArrayHandle<double> h_cell_energy(cl->getCellEnergies(),
                                           access_location::host,
                                           access_mode::read);
@@ -788,9 +788,9 @@ void celllist_thermo_embed_test(std::shared_ptr<ExecutionConfiguration> exec_con
         ArrayHandle<unsigned int> h_cell_np(cl->getCellSizeArray(),
                                             access_location::host,
                                             access_mode::read);
-        ArrayHandle<double4> h_avg_vel(cl->getCellVelocities(),
-                                       access_location::host,
-                                       access_mode::read);
+        ArrayHandle<mpcd::RequiredDouble4> h_avg_vel(cl->getCellVelocities(),
+                                                     access_location::host,
+                                                     access_mode::read);
         ArrayHandle<double> h_cell_energy(cl->getCellEnergies(),
                                           access_location::host,
                                           access_mode::read);

@@ -312,7 +312,9 @@ void mpcd::CellList::buildCellList()
         }
 
     ArrayHandle<unsigned int> h_cell_np(m_cell_np, access_location::host, access_mode::readwrite);
-    ArrayHandle<double4> h_cell_vel(m_cell_vel, access_location::host, access_mode::readwrite);
+    ArrayHandle<RequiredDouble4> h_cell_vel(m_cell_vel,
+                                            access_location::host,
+                                            access_mode::readwrite);
     ArrayHandle<double> h_cell_energy(m_cell_energy, access_location::host, access_mode::readwrite);
 
     uint3 conditions = make_uint3(0, 0, 0);
@@ -509,7 +511,7 @@ void mpcd::CellList::buildCellList()
             continue;
             }
         // compute the contribution of the particle to cell velocity
-        double4& cell_vel = h_cell_vel.data[bin_idx];
+        RequiredDouble4& cell_vel = h_cell_vel.data[bin_idx];
         cell_vel.x += mass_i * vel_i.x;
         cell_vel.y += mass_i * vel_i.y;
         cell_vel.z += mass_i * vel_i.z;
@@ -536,14 +538,16 @@ void mpcd::CellList::finishComputeProperties()
         }
 
     ArrayHandle<unsigned int> h_cell_np(m_cell_np, access_location::host, access_mode::read);
-    ArrayHandle<double4> h_cell_vel(m_cell_vel, access_location::host, access_mode::readwrite);
+    ArrayHandle<RequiredDouble4> h_cell_vel(m_cell_vel,
+                                            access_location::host,
+                                            access_mode::readwrite);
     ArrayHandle<double> h_cell_energy(m_cell_energy, access_location::host, access_mode::read);
     ArrayHandle<double> h_cell_temp(m_cell_temp, access_location::host, access_mode::overwrite);
     // iterate over all cells and compute average velocity, energy, temperature
     for (unsigned int idx = 0; idx < getNCells(); ++idx)
         {
         // average cell properties if the cell has mass
-        const double4 cell_vel = h_cell_vel.data[idx];
+        const RequiredDouble4 cell_vel = h_cell_vel.data[idx];
         double3 vel_cm = make_double3(cell_vel.x, cell_vel.y, cell_vel.z);
         const double mass = cell_vel.w;
 
@@ -555,7 +559,7 @@ void mpcd::CellList::finishComputeProperties()
             vel_cm.y /= mass;
             vel_cm.z /= mass;
             }
-        h_cell_vel.data[idx] = make_double4(vel_cm.x, vel_cm.y, vel_cm.z, mass);
+        h_cell_vel.data[idx] = make_RequiredDouble4(vel_cm.x, vel_cm.y, vel_cm.z, mass);
 
         if (need_energy)
             {
@@ -581,7 +585,9 @@ void mpcd::CellList::computeNetProperties()
         {
         const bool need_energy = m_flags[mpcd::detail::thermo_options::energy];
         ArrayHandle<unsigned int> h_cell_np(m_cell_np, access_location::host, access_mode::read);
-        ArrayHandle<double4> h_cell_vel(m_cell_vel, access_location::host, access_mode::read);
+        ArrayHandle<RequiredDouble4> h_cell_vel(m_cell_vel,
+                                                access_location::host,
+                                                access_mode::read);
         ArrayHandle<double> h_cell_energy(m_cell_energy, access_location::host, access_mode::read);
         ArrayHandle<double> h_cell_temp(m_cell_temp, access_location::host, access_mode::read);
         double3 net_momentum = make_double3(0, 0, 0);
@@ -591,7 +597,7 @@ void mpcd::CellList::computeNetProperties()
         for (unsigned int idx = 0; idx < getNCells(); ++idx)
             {
             // average cell properties if the cell has mass
-            const double4 cell_vel = h_cell_vel.data[idx];
+            const RequiredDouble4 cell_vel = h_cell_vel.data[idx];
             const double3 vel_cm = make_double3(cell_vel.x, cell_vel.y, cell_vel.z);
             const double mass = cell_vel.w;
 
@@ -967,7 +973,9 @@ void mpcd::CellList::addGhostsToCells()
         }
 
     ArrayHandle<unsigned int> h_cell_np(m_cell_np, access_location::host, access_mode::readwrite);
-    ArrayHandle<double4> h_cell_vel(m_cell_vel, access_location::host, access_mode::readwrite);
+    ArrayHandle<RequiredDouble4> h_cell_vel(m_cell_vel,
+                                            access_location::host,
+                                            access_mode::readwrite);
     ArrayHandle<double> h_cell_energy(m_cell_energy, access_location::host, access_mode::readwrite);
 
     uint3 conditions = make_uint3(0, 0, 0);
@@ -1012,7 +1020,7 @@ void mpcd::CellList::addGhostsToCells()
         h_mpcd_ghost_vel.data[cur_p].w = __int_as_scalar(bin_idx);
 
         // compute the contribution of the particle to cell velocity
-        double4& cell_vel = h_cell_vel.data[bin_idx];
+        RequiredDouble4& cell_vel = h_cell_vel.data[bin_idx];
         cell_vel.x += mass_i * vel_i.x;
         cell_vel.y += mass_i * vel_i.y;
         cell_vel.z += mass_i * vel_i.z;

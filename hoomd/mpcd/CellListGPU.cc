@@ -118,7 +118,9 @@ mpcd::CellListGPU::~CellListGPU() { }
 void mpcd::CellListGPU::buildCellList()
     {
     ArrayHandle<unsigned int> d_cell_np(m_cell_np, access_location::device, access_mode::overwrite);
-    ArrayHandle<double4> d_cell_vel(m_cell_vel, access_location::device, access_mode::overwrite);
+    ArrayHandle<RequiredDouble4> d_cell_vel(m_cell_vel,
+                                            access_location::device,
+                                            access_mode::overwrite);
     ArrayHandle<double> d_cell_energy(m_cell_energy,
                                       access_location::device,
                                       access_mode::overwrite);
@@ -316,7 +318,9 @@ void mpcd::CellListGPU::buildCellList()
 void mpcd::CellListGPU::finishComputeProperties()
     {
     ArrayHandle<unsigned int> d_cell_np(m_cell_np, access_location::device, access_mode::read);
-    ArrayHandle<double4> d_cell_vel(m_cell_vel, access_location::device, access_mode::readwrite);
+    ArrayHandle<RequiredDouble4> d_cell_vel(m_cell_vel,
+                                            access_location::device,
+                                            access_mode::readwrite);
     ArrayHandle<double> d_cell_energy(m_cell_energy, access_location::device, access_mode::read);
     ArrayHandle<double> d_cell_temp(m_cell_temp, access_location::device, access_mode::overwrite);
 
@@ -338,7 +342,9 @@ void mpcd::CellListGPU::computeNetProperties()
     {
         {
         ArrayHandle<unsigned int> d_cell_np(m_cell_np, access_location::device, access_mode::read);
-        ArrayHandle<double4> d_cell_vel(m_cell_vel, access_location::device, access_mode::read);
+        ArrayHandle<RequiredDouble4> d_cell_vel(m_cell_vel,
+                                                access_location::device,
+                                                access_mode::read);
         ArrayHandle<double> d_cell_energy(m_cell_energy,
                                           access_location::device,
                                           access_mode::read);
@@ -621,7 +627,9 @@ void mpcd::CellListGPU::addGhostsToCells()
         }
 
     ArrayHandle<unsigned int> d_cell_np(m_cell_np, access_location::device, access_mode::readwrite);
-    ArrayHandle<double4> d_cell_vel(m_cell_vel, access_location::device, access_mode::readwrite);
+    ArrayHandle<RequiredDouble4> d_cell_vel(m_cell_vel,
+                                            access_location::device,
+                                            access_mode::readwrite);
     ArrayHandle<double> d_cell_energy(m_cell_energy,
                                       access_location::device,
                                       access_mode::readwrite);

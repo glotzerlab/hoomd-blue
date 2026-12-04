@@ -15,13 +15,15 @@
 #include "hoomd/HOOMDMath.h"
 #include "hoomd/Index1D.h"
 
+#include "RequiredDouble.h"
+
 namespace hoomd
     {
 namespace mpcd
     {
 namespace detail
     {
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #define HOSTDEVICE __host__ __device__
 #else
 #define HOSTDEVICE
@@ -53,7 +55,7 @@ namespace gpu
     {
 //! Kernel driver to compute mpcd cell list
 cudaError_t compute_cell_list(unsigned int* d_cell_np,
-                              double4* d_cell_vel,
+                              RequiredDouble4* d_cell_vel,
                               double* d_cell_energy,
                               uint3* d_conditions,
                               Scalar4* d_vel,
@@ -80,7 +82,7 @@ cudaError_t compute_cell_list(unsigned int* d_cell_np,
 
 //! Kernel driver to finalize cell property calculation
 cudaError_t finish_cell_properties(const unsigned int* d_cell_np,
-                                   double4* d_cell_vel,
+                                   RequiredDouble4* d_cell_vel,
                                    const double* d_cell_energy,
                                    double* d_cell_temp,
                                    const unsigned int N_cells,
@@ -91,7 +93,7 @@ cudaError_t finish_cell_properties(const unsigned int* d_cell_np,
 //! Kernel driver to normalize center of mass velocity and compute net properties
 cudaError_t stage_net_cell_thermo(mpcd::detail::cell_thermo_element* d_tmp_thermo,
                                   const unsigned int* d_cell_np,
-                                  const double4* d_cell_vel,
+                                  const RequiredDouble4* d_cell_vel,
                                   const double* d_cell_energy,
                                   const double* d_cell_temp,
                                   const unsigned int N_cells,
@@ -146,7 +148,7 @@ cudaError_t fill_buffer(Scalar4* d_mpcd_vel_sendbuf,
 
 //! Kernel driver to add ghost particles to cells
 cudaError_t add_ghost_cell_properties(unsigned int* d_cell_np,
-                                      double4* d_cell_vel,
+                                      RequiredDouble4* d_cell_vel,
                                       double* d_cell_energy,
                                       uint3* d_conditions,
                                       Scalar4* d_mpcd_ghost_vel,

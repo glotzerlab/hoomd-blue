@@ -69,7 +69,7 @@ namespace kernel
  * cell id is stashed into the velocity array.
  */
 __global__ void compute_cell_list(unsigned int* d_cell_np,
-                                  double4* d_cell_vel,
+                                  RequiredDouble4* d_cell_vel,
                                   double* d_cell_energy,
                                   uint3* d_conditions,
                                   Scalar4* d_vel,
@@ -237,7 +237,7 @@ __global__ void compute_cell_list(unsigned int* d_cell_np,
 
     // compute the contribution of the particle to cell properties
     const unsigned int offset = atomicInc(&d_cell_np[bin_idx], 0xffffffff);
-    double4& cell_vel = d_cell_vel[bin_idx];
+    RequiredDouble4& cell_vel = d_cell_vel[bin_idx];
     atomicAdd(&cell_vel.x, vel_i.x * mass_i);
     atomicAdd(&cell_vel.y, vel_i.y * mass_i);
     atomicAdd(&cell_vel.z, vel_i.z * mass_i);
@@ -266,7 +266,7 @@ __global__ void compute_cell_list(unsigned int* d_cell_np,
  * mass. The temperature of each cell is calculated.
  */
 __global__ void finish_cell_properties(const unsigned int* d_cell_np,
-                                       double4* d_cell_vel,
+                                       RequiredDouble4* d_cell_vel,
                                        const double* d_cell_energy,
                                        double* d_cell_temp,
                                        const unsigned int N_cells,
@@ -278,7 +278,7 @@ __global__ void finish_cell_properties(const unsigned int* d_cell_np,
     if (idx >= N_cells)
         return;
 
-    const double4 vel_cell = d_cell_vel[idx];
+    const RequiredDouble4 vel_cell = d_cell_vel[idx];
     double3 vel_cm = make_double3(vel_cell.x, vel_cell.y, vel_cell.z);
     const double mass = vel_cell.w;
 
@@ -290,7 +290,7 @@ __global__ void finish_cell_properties(const unsigned int* d_cell_np,
         vel_cm.y /= mass;
         vel_cm.z /= mass;
         }
-    d_cell_vel[idx] = make_double4(vel_cm.x, vel_cm.y, vel_cm.z, mass);
+    d_cell_vel[idx] = make_RequiredDouble4(vel_cm.x, vel_cm.y, vel_cm.z, mass);
 
     if (need_energy)
         {
@@ -327,7 +327,7 @@ __global__ void finish_cell_properties(const unsigned int* d_cell_np,
 template<bool need_energy>
 __global__ void stage_net_cell_thermo(mpcd::detail::cell_thermo_element* d_tmp_thermo,
                                       const unsigned int* d_cell_np,
-                                      const double4* d_cell_vel,
+                                      const RequiredDouble4* d_cell_vel,
                                       const double* d_cell_energy,
                                       const double* d_cell_temp,
                                       const unsigned int N_cells)
@@ -337,7 +337,7 @@ __global__ void stage_net_cell_thermo(mpcd::detail::cell_thermo_element* d_tmp_t
     if (idx >= N_cells)
         return;
 
-    const double4 vel_cell = d_cell_vel[idx];
+    const RequiredDouble4 vel_cell = d_cell_vel[idx];
     const double mass = vel_cell.w;
 
     // add accumulated momentum to net momentum
@@ -514,7 +514,7 @@ __global__ void fill_buffer(Scalar4* d_mpcd_vel_sendbuf,
  */
 
 __global__ void add_ghost_cell_properties(unsigned int* d_cell_np,
-                                          double4* d_cell_vel,
+                                          RequiredDouble4* d_cell_vel,
                                           double* d_cell_energy,
                                           uint3* d_conditions,
                                           Scalar4* d_mpcd_ghost_vel,
@@ -567,7 +567,7 @@ __global__ void add_ghost_cell_properties(unsigned int* d_cell_np,
 
     // compute the contribution of the particle to cell properties
     const unsigned int offset = atomicInc(&d_cell_np[bin_idx], 0xffffffff);
-    double4& cell_vel = d_cell_vel[bin_idx];
+    RequiredDouble4& cell_vel = d_cell_vel[bin_idx];
     atomicAdd(&cell_vel.x, vel_i.x * mass_i);
     atomicAdd(&cell_vel.y, vel_i.y * mass_i);
     atomicAdd(&cell_vel.z, vel_i.z * mass_i);
@@ -639,7 +639,7 @@ __global__ void update_local_from_ghosts(Scalar4* d_vel,
  * \returns cudaSuccess on completion, or an error on failure
  */
 cudaError_t mpcd::gpu::compute_cell_list(unsigned int* d_cell_np,
-                                         double4* d_cell_vel,
+                                         RequiredDouble4* d_cell_vel,
                                          double* d_cell_energy,
                                          uint3* d_conditions,
                                          Scalar4* d_vel,
@@ -671,7 +671,7 @@ cudaError_t mpcd::gpu::compute_cell_list(unsigned int* d_cell_np,
         return error;
 
     cudaError_t error_vel
-        = cudaMemset(d_cell_vel, 0, sizeof(double4) * cell_indexer.getNumElements());
+        = cudaMemset(d_cell_vel, 0, sizeof(RequiredDouble4) * cell_indexer.getNumElements());
     if (error_vel != cudaSuccess)
         return error_vel;
 
@@ -740,7 +740,7 @@ cudaError_t mpcd::gpu::compute_cell_list(unsigned int* d_cell_np,
  * \sa mpcd::gpu::kernel::finish_cell_properties
  */
 cudaError_t mpcd::gpu::finish_cell_properties(const unsigned int* d_cell_np,
-                                              double4* d_cell_vel,
+                                              RequiredDouble4* d_cell_vel,
                                               const double* d_cell_energy,
                                               double* d_cell_temp,
                                               const unsigned int N_cells,
@@ -790,7 +790,7 @@ cudaError_t mpcd::gpu::finish_cell_properties(const unsigned int* d_cell_np,
  */
 cudaError_t mpcd::gpu::stage_net_cell_thermo(mpcd::detail::cell_thermo_element* d_tmp_thermo,
                                              const unsigned int* d_cell_np,
-                                             const double4* d_cell_vel,
+                                             const RequiredDouble4* d_cell_vel,
                                              const double* d_cell_energy,
                                              const double* d_cell_temp,
                                              const unsigned int N_cells,
@@ -1043,7 +1043,7 @@ cudaError_t mpcd::gpu::fill_buffer(Scalar4* d_mpcd_vel_sendbuf,
  * stashed into the velocity array.
  */
 cudaError_t mpcd::gpu::add_ghost_cell_properties(unsigned int* d_cell_np,
-                                                 double4* d_cell_vel,
+                                                 RequiredDouble4* d_cell_vel,
                                                  double* d_cell_energy,
                                                  uint3* d_conditions,
                                                  Scalar4* d_mpcd_ghost_vel,
