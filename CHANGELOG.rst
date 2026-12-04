@@ -9,6 +9,8 @@ Next release
 
 *Added*
 
+* Add ``hoomd.md.update.ReverseNonequilibriumShearFlow`` (#2405).
+
 * Make Helfrich mesh potential MPI executable (#2392).
 
 *Changed*

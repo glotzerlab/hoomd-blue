@@ -1,25 +1,141 @@
 // Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
-/*!
- * \file ReverseNonequilibriumShearFlow.cc
- * \brief Definition of reverse nonequilibrium shear flow updater
- */
-
 #include <algorithm>
 
-#include "ReverseNonequilibriumShearFlow.h"
 #include "ReverseNonequilibriumShearFlowUtilities.h"
+
+#ifndef MD_REVERSE_NONEQUILIBRIUM_SHEAR_FLOW_H_
+#define MD_REVERSE_NONEQUILIBRIUM_SHEAR_FLOW_H_
+
+#ifdef __NVCC__
+#error This header cannot be compiled by nvcc
+#endif
+
+#include "hoomd/ParticleGroup.h"
+#include "hoomd/Updater.h"
+#include <pybind11/pybind11.h>
+#include <type_traits>
 
 namespace hoomd
     {
-mpcd::ReverseNonequilibriumShearFlow::ReverseNonequilibriumShearFlow(
+namespace md
+    {
+
+template<class ParticleLoaderT>
+class PYBIND11_EXPORT ReverseNonequilibriumShearFlow : public Updater
+    {
+    public:
+    //! Constructor
+    template<class T = ParticleLoaderT, std::enable_if_t<!T::use_particle_group, bool> = true>
+    ReverseNonequilibriumShearFlow(std::shared_ptr<SystemDefinition> sysdef,
+                                   std::shared_ptr<Trigger> trigger,
+                                   unsigned int num_swap,
+                                   Scalar slab_width,
+                                   Scalar target_momentum);
+
+    //! Constructor with ParticleGroup
+    template<class T = ParticleLoaderT, std::enable_if_t<T::use_particle_group, bool> = true>
+    ReverseNonequilibriumShearFlow(std::shared_ptr<SystemDefinition> sysdef,
+                                   std::shared_ptr<Trigger> trigger,
+                                   unsigned int num_swap,
+                                   Scalar slab_width,
+                                   Scalar target_momentum,
+                                   std::shared_ptr<ParticleGroup> group);
+
+    //! Destructor
+    virtual ~ReverseNonequilibriumShearFlow();
+
+    //! Apply velocity swaps
+    void update(uint64_t timestep) override;
+
+    //! Get the maximum number of swapped pairs
+    unsigned int getNumSwap() const
+        {
+        return m_num_swap;
+        }
+
+    //! Set the maximum number of swapped pairs
+    void setNumSwap(unsigned int num_swap);
+
+    //! Get the slab width
+    Scalar getSlabWidth() const
+        {
+        return m_slab_width;
+        }
+
+    //! Set the slab width
+    void setSlabWidth(Scalar slab_width);
+
+    //! Get the target momentum
+    Scalar getTargetMomentum() const
+        {
+        return m_target_momentum;
+        }
+
+    //! Set the target momentum
+    void setTargetMomentum(Scalar target_momentum);
+
+    //! Get summed exchanged momentum
+    Scalar getSummedExchangedMomentum() const
+        {
+        return m_summed_momentum_exchange;
+        }
+
+    protected:
+    ParticleLoaderT m_particle_loader; //!< Loader accessing Paritcle data
+
+    unsigned int m_num_swap;  //!< Maximum number of swaps
+    Scalar m_slab_width;      //!< Width of slabs
+    Scalar m_target_momentum; //!< Target momentum
+
+    Scalar m_summed_momentum_exchange; //!< Total momentum exchanged so far
+    Scalar2 m_pos_lo;                  //!< y bounds of lower slab
+    Scalar2 m_pos_hi;                  //!< y bounds of upper slab
+    unsigned int m_num_lo;             //!< Number of particles in lower slab
+    GPUArray<Scalar2> m_particles_lo;  //!< Sorted particle indexes and momenta in lower slab
+    unsigned int m_num_hi;             //!< Number of particles in upper slab
+    GPUArray<Scalar2> m_particles_hi;  //!< Sorted particle indexes and momenta in upper slab
+
+    std::vector<Scalar2> m_top_particles_lo; //!< Top candidates for swapping in lower slab
+    std::vector<Scalar2> m_top_particles_hi; //!< Top candidates for swapping in upper slab
+    unsigned int m_num_staged;               //!< Number of particles staged for swapping
+    GPUArray<Scalar2> m_particles_staged;    //!< Particle indexes and momenta staged for swapping
+
+    //! Find candidate particles for swapping
+    virtual void findSwapParticles();
+
+    //! Sort and copy only the top candidates for swapping
+    virtual void sortOutSwapParticles();
+
+    //! Stage particles for swapping
+    void stageSwapParticles();
+
+    //! Swap particle momenta
+    virtual void swapParticleMomentum();
+
+    private:
+    bool m_update_slabs; //!< If true, update the slab positions
+
+    //! Request to check box on next update
+    void requestUpdateSlabs()
+        {
+        m_update_slabs = true;
+        }
+
+    //! Sets the slab positions in the box and validates them
+    void setSlabs();
+    };
+
+template<class ParticleLoaderT>
+template<class T, std::enable_if_t<!T::use_particle_group, bool>>
+ReverseNonequilibriumShearFlow<ParticleLoaderT>::ReverseNonequilibriumShearFlow(
     std::shared_ptr<SystemDefinition> sysdef,
     std::shared_ptr<Trigger> trigger,
     unsigned int num_swap,
     Scalar slab_width,
     Scalar target_momentum)
-    : Updater(sysdef, trigger), m_mpcd_pdata(sysdef->getMPCDParticleData()), m_num_swap(num_swap),
+    : Updater(sysdef, trigger), m_particle_loader(sysdef), m_num_swap(num_swap),
       m_slab_width(slab_width), m_target_momentum(target_momentum), m_summed_momentum_exchange(0),
       m_num_lo(0), m_particles_lo(m_exec_conf), m_num_hi(0), m_particles_hi(m_exec_conf),
       m_update_slabs(true)
@@ -27,25 +143,51 @@ mpcd::ReverseNonequilibriumShearFlow::ReverseNonequilibriumShearFlow(
     m_exec_conf->msg->notice(5) << "Constructing ReverseNonequilibriumShearFlow" << std::endl;
 
     m_pdata->getBoxChangeSignal()
-        .connect<mpcd::ReverseNonequilibriumShearFlow,
-                 &mpcd::ReverseNonequilibriumShearFlow::requestUpdateSlabs>(this);
+        .connect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
+                 &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(this);
 
     GPUArray<Scalar2> particles_staged(2 * m_num_swap, m_exec_conf);
     m_particles_staged.swap(particles_staged);
     }
 
-mpcd::ReverseNonequilibriumShearFlow::~ReverseNonequilibriumShearFlow()
+template<class ParticleLoaderT>
+template<class T, std::enable_if_t<T::use_particle_group, bool>>
+ReverseNonequilibriumShearFlow<ParticleLoaderT>::ReverseNonequilibriumShearFlow(
+    std::shared_ptr<SystemDefinition> sysdef,
+    std::shared_ptr<Trigger> trigger,
+    unsigned int num_swap,
+    Scalar slab_width,
+    Scalar target_momentum,
+    std::shared_ptr<ParticleGroup> group)
+    : Updater(sysdef, trigger), m_particle_loader(sysdef, group), m_num_swap(num_swap),
+      m_slab_width(slab_width), m_target_momentum(target_momentum), m_summed_momentum_exchange(0),
+      m_num_lo(0), m_particles_lo(m_exec_conf), m_num_hi(0), m_particles_hi(m_exec_conf),
+      m_update_slabs(true)
+    {
+    m_exec_conf->msg->notice(5) << "Constructing ReverseNonequilibriumShearFlow" << std::endl;
+
+    m_pdata->getBoxChangeSignal()
+        .connect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
+                 &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(this);
+
+    GPUArray<Scalar2> particles_staged(2 * m_num_swap, m_exec_conf);
+    m_particles_staged.swap(particles_staged);
+    }
+
+template<class ParticleLoaderT>
+ReverseNonequilibriumShearFlow<ParticleLoaderT>::~ReverseNonequilibriumShearFlow()
     {
     m_exec_conf->msg->notice(5) << "Destroying ReverseNonequilibriumShearFlow" << std::endl;
     m_pdata->getBoxChangeSignal()
-        .disconnect<mpcd::ReverseNonequilibriumShearFlow,
-                    &mpcd::ReverseNonequilibriumShearFlow::requestUpdateSlabs>(this);
+        .disconnect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
+                    &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(this);
     }
 
 /*!
  * \param num_swap Max number of swaps
  */
-void mpcd::ReverseNonequilibriumShearFlow::setNumSwap(unsigned int num_swap)
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::setNumSwap(unsigned int num_swap)
     {
     if (num_swap > m_num_swap)
         {
@@ -56,7 +198,8 @@ void mpcd::ReverseNonequilibriumShearFlow::setNumSwap(unsigned int num_swap)
     }
 
 //! Set the target momentum
-void mpcd::ReverseNonequilibriumShearFlow::setTargetMomentum(Scalar target_momentum)
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::setTargetMomentum(Scalar target_momentum)
     {
     m_target_momentum = target_momentum;
     }
@@ -64,13 +207,14 @@ void mpcd::ReverseNonequilibriumShearFlow::setTargetMomentum(Scalar target_momen
 /*!
  * \param slab_width Slab width
  */
-void mpcd::ReverseNonequilibriumShearFlow::setSlabWidth(Scalar slab_width)
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::setSlabWidth(Scalar slab_width)
     {
     m_slab_width = slab_width;
     requestUpdateSlabs();
     }
 
-void mpcd::ReverseNonequilibriumShearFlow::setSlabs()
+template<class ParticleLoaderT> void ReverseNonequilibriumShearFlow<ParticleLoaderT>::setSlabs()
     {
     const BoxDim& global_box = m_pdata->getGlobalBox();
     if (m_slab_width > Scalar(0.5) * global_box.getNearestPlaneDistance().y)
@@ -86,7 +230,8 @@ void mpcd::ReverseNonequilibriumShearFlow::setSlabs()
 /*!
  * \param timestep Current time step of the simulation
  */
-void mpcd::ReverseNonequilibriumShearFlow::update(uint64_t timestep)
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::update(uint64_t timestep)
     {
     // if slabs have changed, update them
     if (m_update_slabs)
@@ -106,7 +251,8 @@ void mpcd::ReverseNonequilibriumShearFlow::update(uint64_t timestep)
  * puts them into two GPUArrays, sorted by their momentum closest to -/+ target_momentum in x
  * direction.
  */
-void mpcd::ReverseNonequilibriumShearFlow::findSwapParticles()
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::findSwapParticles()
     {
     // fill the layers with (unsorted) particles. this uses do loop for reallocation
     bool filled = false;
@@ -115,10 +261,10 @@ void mpcd::ReverseNonequilibriumShearFlow::findSwapParticles()
         const size_t num_lo_alloc = m_particles_lo.getNumElements();
         const size_t num_hi_alloc = m_particles_hi.getNumElements();
             {
-            ArrayHandle<Scalar4> h_pos(m_mpcd_pdata->getPositions(),
+            ArrayHandle<Scalar4> h_pos(m_particle_loader.getPositions(),
                                        access_location::host,
                                        access_mode::read);
-            ArrayHandle<Scalar4> h_vel(m_mpcd_pdata->getVelocities(),
+            ArrayHandle<Scalar4> h_vel(m_particle_loader.getVelocities(),
                                        access_location::host,
                                        access_mode::read);
 
@@ -132,18 +278,35 @@ void mpcd::ReverseNonequilibriumShearFlow::findSwapParticles()
             // filter particles into their slab in y-direction and record momentum in x-direction
             m_num_lo = 0;
             m_num_hi = 0;
-            for (unsigned int idx = 0; idx < m_mpcd_pdata->getN(); ++idx)
+            std::unique_ptr<ArrayHandle<unsigned int>> group_members;
+            typename ParticleLoaderT::IndexReader index_reader;
+            if constexpr (ParticleLoaderT::use_particle_group)
                 {
-                const Scalar4 vel = h_vel.data[idx];
-                const Scalar momentum = vel.x * m_mpcd_pdata->getMass();
-                const Scalar y = h_pos.data[idx].y;
+                group_members.reset(
+                    new ArrayHandle<unsigned int>(m_particle_loader.getGroup()->getIndexArray(),
+                                                  access_location::host,
+                                                  access_mode::read));
+                index_reader = typename ParticleLoaderT::IndexReader(group_members->data);
+                }
+
+            const unsigned int N = m_particle_loader.getN();
+            const auto reader = m_particle_loader.makeVelocityMassReader(h_vel.data);
+
+            for (unsigned int idx = 0; idx < N; ++idx)
+                {
+                const unsigned int pidx = index_reader(idx);
+                Scalar mass;
+                Scalar3 velocity;
+                reader.read(velocity, mass, pidx);
+                const Scalar momentum = velocity.x * mass;
+                const Scalar y = h_pos.data[pidx].y;
                 if (m_pos_lo.x <= y && y < m_pos_lo.y
                     && momentum > Scalar(0.0)) // lower slab, search for positive momentum
                     {
                     if (m_num_lo < num_lo_alloc)
                         {
                         h_particles_lo.data[m_num_lo]
-                            = make_scalar2(__int_as_scalar(idx), momentum);
+                            = make_scalar2(__int_as_scalar(pidx), momentum);
                         }
                     ++m_num_lo;
                     }
@@ -153,7 +316,7 @@ void mpcd::ReverseNonequilibriumShearFlow::findSwapParticles()
                     if (m_num_hi < num_hi_alloc)
                         {
                         h_particles_hi.data[m_num_hi]
-                            = make_scalar2(__int_as_scalar(idx), momentum);
+                            = make_scalar2(__int_as_scalar(pidx), momentum);
                         }
                     ++m_num_hi;
                     }
@@ -178,7 +341,8 @@ void mpcd::ReverseNonequilibriumShearFlow::findSwapParticles()
         } while (!filled);
     }
 
-void mpcd::ReverseNonequilibriumShearFlow::sortOutSwapParticles()
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::sortOutSwapParticles()
     {
     ArrayHandle<Scalar2> h_particles_lo(m_particles_lo,
                                         access_location::host,
@@ -186,7 +350,7 @@ void mpcd::ReverseNonequilibriumShearFlow::sortOutSwapParticles()
     ArrayHandle<Scalar2> h_particles_hi(m_particles_hi,
                                         access_location::host,
                                         access_mode::readwrite);
-    ArrayHandle<unsigned int> h_tag(m_mpcd_pdata->getTags(),
+    ArrayHandle<unsigned int> h_tag(m_particle_loader.getTags(),
                                     access_location::host,
                                     access_mode::read);
 
@@ -225,7 +389,8 @@ void mpcd::ReverseNonequilibriumShearFlow::sortOutSwapParticles()
 /*!
  * Stage particles momenta from both slabs into a queue for swapping
  */
-void mpcd::ReverseNonequilibriumShearFlow::stageSwapParticles()
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::stageSwapParticles()
     {
     // determine number of pairs to swap
     const unsigned int num_top_lo = static_cast<unsigned int>(m_top_particles_lo.size());
@@ -345,9 +510,10 @@ void mpcd::ReverseNonequilibriumShearFlow::stageSwapParticles()
 /*!
  * Apply new momenta to particles from the queue.
  */
-void mpcd::ReverseNonequilibriumShearFlow::swapParticleMomentum()
+template<class ParticleLoaderT>
+void ReverseNonequilibriumShearFlow<ParticleLoaderT>::swapParticleMomentum()
     {
-    ArrayHandle<Scalar4> h_vel(m_mpcd_pdata->getVelocities(),
+    ArrayHandle<Scalar4> h_vel(m_particle_loader.getVelocities(),
                                access_location::host,
                                access_mode::readwrite);
     ArrayHandle<Scalar2> h_particles_staged(m_particles_staged,
@@ -356,15 +522,18 @@ void mpcd::ReverseNonequilibriumShearFlow::swapParticleMomentum()
 
     // perform swap and sum momentum exchange
     Scalar momentum_sum(0);
-    const Scalar mass = m_mpcd_pdata->getMass();
+    const auto reader = m_particle_loader.makeVelocityMassReader(h_vel.data);
     for (unsigned int i = 0; i < m_num_staged; ++i)
         {
         const Scalar2 pidx_mom = h_particles_staged.data[i];
         const unsigned int pidx = __scalar_as_int(pidx_mom.x);
         const Scalar new_momentum = pidx_mom.y;
 
-        const Scalar current_momentum = h_vel.data[pidx].x * mass;
+        Scalar mass;
+        Scalar3 velocity;
+        reader.read(velocity, mass, pidx);
 
+        const Scalar current_momentum = velocity.x * mass;
         h_vel.data[pidx].x = new_momentum / mass;
         momentum_sum += std::fabs(new_momentum - current_momentum);
         }
@@ -381,38 +550,53 @@ void mpcd::ReverseNonequilibriumShearFlow::swapParticleMomentum()
     m_summed_momentum_exchange += Scalar(0.5) * momentum_sum;
     }
 
-namespace mpcd
-    {
 namespace detail
     {
-/*!
- * \param m Python module to export to
+//! Exports the ReverseNonequilibriumShearFlow class to python
+/*! \param name Name of the class in the exported python module
+    \tparam ParticleLoaderT Evaluator type to export.
  */
-void export_ReverseNonequilibriumShearFlow(pybind11::module& m)
+template<class ParticleLoaderT>
+void export_ReverseNonequilibriumShearFlow(pybind11::module& m, const std::string& name)
     {
     namespace py = pybind11;
-    py::class_<mpcd::ReverseNonequilibriumShearFlow,
+    py::class_<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
                Updater,
-               std::shared_ptr<mpcd::ReverseNonequilibriumShearFlow>>(
-        m,
-        "ReverseNonequilibriumShearFlow")
-        .def(py::init<std::shared_ptr<SystemDefinition>,
-                      std::shared_ptr<Trigger>,
-                      unsigned int,
-                      Scalar,
-                      Scalar>())
-        .def_property("num_swaps",
-                      &mpcd::ReverseNonequilibriumShearFlow::getNumSwap,
-                      &mpcd::ReverseNonequilibriumShearFlow::setNumSwap)
+               std::shared_ptr<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>>>
+        cls(m, name.c_str());
+
+    if constexpr (ParticleLoaderT::use_particle_group)
+        {
+        cls.def(py::init<std::shared_ptr<SystemDefinition>,
+                         std::shared_ptr<Trigger>,
+                         unsigned int,
+                         Scalar,
+                         Scalar,
+                         std::shared_ptr<ParticleGroup>>());
+        }
+    else
+        {
+        cls.def(py::init<std::shared_ptr<SystemDefinition>,
+                         std::shared_ptr<Trigger>,
+                         unsigned int,
+                         Scalar,
+                         Scalar>());
+        }
+    cls.def_property("num_swaps",
+                     &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::getNumSwap,
+                     &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::setNumSwap)
         .def_property("slab_width",
-                      &mpcd::ReverseNonequilibriumShearFlow::getSlabWidth,
-                      &mpcd::ReverseNonequilibriumShearFlow::setSlabWidth)
+                      &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::getSlabWidth,
+                      &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::setSlabWidth)
         .def_property("target_momentum",
-                      &mpcd::ReverseNonequilibriumShearFlow::getTargetMomentum,
-                      &mpcd::ReverseNonequilibriumShearFlow::setTargetMomentum)
-        .def_property_readonly("summed_exchanged_momentum",
-                               &mpcd::ReverseNonequilibriumShearFlow::getSummedExchangedMomentum);
+                      &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::getTargetMomentum,
+                      &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::setTargetMomentum)
+        .def_property_readonly(
+            "summed_exchanged_momentum",
+            &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::getSummedExchangedMomentum);
     }
     } // namespace detail
-    } // namespace mpcd
+
+    } // end namespace md
     } // end namespace hoomd
+#endif // MD_REVERSE_NONEQUILIBRIUM_SHEAR_FLOW_H_
