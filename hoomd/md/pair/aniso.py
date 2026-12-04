@@ -403,8 +403,7 @@ class ALJ(AnisotropicPair):
 
         U(r, r_c) = U_0(r) + U_c(r_c)
 
-    The first term is the central interaction :math:`U_0`, the standard
-    center-center interaction between two Lennard-Jones particles with
+    The first term is the central interaction :math:`U_0`, which depends on the
     center-center distance :math:`r`. The second term is the contact interaction
     :math:`U_c`, computed from the smallest distance between the surfaces of the
     two shapes :math:`r_c`. The central and contact interactions are defined as
@@ -413,19 +412,37 @@ class ALJ(AnisotropicPair):
     .. math::
 
         \begin{split}
-        U_0(r) &= 4 \varepsilon \left[ \left( \frac{\sigma}{r} \right)^{12} -
-        \left( \frac{\sigma}{r} \right)^{6} \right] \\
-        U_c(r_c) &= 4 \varepsilon_c(\varepsilon) \left[ \left(
+        U_0(r) &= 4 \varepsilon_s \left[ \left( \frac{\sigma}{r} \right)^{12} -
+        \left( \frac{\sigma}{r} \right)^{6} \right]
+        = 4 \varepsilon \left[ \left( \frac{\sigma}{d} \right)^{12} -
+        \left( \frac{\sigma}{d} \right)^{6} \right] \\
+        U_c(r_c) &= 4 \varepsilon \left[ \left(
         \frac{\sigma_c}{r_c} \right)^{12} - \left( \frac{\sigma_c}{r_c}
         \right)^{6} \right]
         \end{split}
 
-    where :math:`\varepsilon` (`epsilon <params>`) affects strength of both the
-    central and contact interactions, :math:`\varepsilon_c` is an energy
-    coefficient set proportional to :math:`\varepsilon` to preserve the shape,
-    :math:`\sigma` is the interaction distance of the central term computed as
-    the average of :math:`\sigma_i` (`sigma_i <params>`) and :math:`\sigma_j`
-    (`sigma_j <params>`). Lastly, `ALJ` uses the contact ratios :math:`\beta_i`
+    where :math:`\varepsilon` (`epsilon <params>`) sets the strength of both the
+    central and contact interactions and :math:`\sigma` is the interaction
+    distance of the central term computed as the average of :math:`\sigma_i`
+    (`sigma_i <params>`) and :math:`\sigma_j` (`sigma_j <params>`). The central
+    term is rescaled by :math:`\varepsilon_s` to preserve the shape:
+
+    .. math::
+
+        \begin{split}
+        \varepsilon_s &= \varepsilon \frac{\left( \sigma / d \right)^{12} -
+        \left( \sigma / d \right)^{6}}{\left( \sigma / r \right)^{12} -
+        \left( \sigma / r \right)^{6}} \\
+        d &= r - M_{ij} \\
+        M_{ij} &= \left( k_i - \frac{\sigma_i}{2} \right) +
+        \left( k_j - \frac{\sigma_j}{2} \right)
+        \end{split}
+
+    where :math:`k_i` and :math:`k_j` are the distances from the center of each
+    particle to its contact point, including the rounding radii. The central
+    interaction is therefore a Lennard-Jones potential in the shifted distance
+    :math:`d`. Set `central <params>` to ``False`` to omit :math:`U_0`.
+    Lastly, `ALJ` uses the contact ratios :math:`\beta_i`
     (`contact_ratio_i <params>`) and :math:`\beta_j` (`contact_ratio_j
     <params>`) to compute the contact sigma :math:`\sigma_c` as follows:
 
@@ -493,7 +510,10 @@ class ALJ(AnisotropicPair):
     for the center-center interaction. The second argument is for the
     contact-contact interaction, where :math:`R_i` is the radius of the
     shape's minimal origin-centered bounding sphere of the particle with type
-    :math:`i`.
+    :math:`i`. The center-center interaction extends to :math:`r = \lambda
+    \sigma + M_{ij}`, and :math:`M_{ij}` is at most :math:`R_i + R_j +
+    R_{\mathrm{rounding},i} + R_{\mathrm{rounding},j} - \sigma`. When
+    `central <params>` is ``False``, only the second argument applies.
 
     Let :math:`\lambda_{min} = 2^{1/6}` be the position of the potential energy
     minimum of the Lennard-Jones potential and
@@ -505,7 +525,8 @@ class ALJ(AnisotropicPair):
       .. math::
 
         \begin{split}
-        r_{\mathrm{cut},ij} = \max \bigg( & \frac{\lambda_{min}}{2}
+        r_{\mathrm{cut},ij} = \max \bigg( & R_i + R_j + R_{\mathrm{rounding},i}
+        + R_{\mathrm{rounding},j} + \frac{\lambda_{min} - 1}{2}
         (\sigma_i + \sigma_j), \\
         & R_i + R_j + R_{\mathrm{rounding},i} +
         R_{\mathrm{rounding},j} + \frac{\lambda_{min}}{2}
@@ -518,7 +539,8 @@ class ALJ(AnisotropicPair):
 
             \begin{split}
             r_{\mathrm{cut},ij} =
-            \max \bigg( & \frac{\lambda_{cut}^{attractive}}{2}
+            \max \bigg( & R_i + R_j + R_{\mathrm{rounding},i}
+            + R_{\mathrm{rounding},j} + \frac{\lambda_{cut}^{attractive} - 1}{2}
             (\sigma_i + \sigma_j),  \\
             & R_i + R_j  + R_{\mathrm{rounding},i} +
             R_{\mathrm{rounding},j}+ \frac{\lambda_{min}}{2}
@@ -530,8 +552,9 @@ class ALJ(AnisotropicPair):
       .. math::
 
             \begin{split}
-            r_{\mathrm{cut},ij} = \max \bigg( & \frac{\lambda_{min}}{2}
-            (\sigma_i + \sigma_j)),  \\
+            r_{\mathrm{cut},ij} = \max \bigg( & R_i + R_j + R_{\mathrm{rounding},i}
+            + R_{\mathrm{rounding},j} + \frac{\lambda_{min} - 1}{2}
+            (\sigma_i + \sigma_j),  \\
             & R_i + R_j + R_{\mathrm{rounding},i} +
             R_{\mathrm{rounding},j} + \frac{\lambda_{cut}^{attractive}}{2}
             (\beta_i \cdot \sigma_i + \beta_j \cdot \sigma_j) \bigg)
@@ -543,7 +566,8 @@ class ALJ(AnisotropicPair):
 
             \begin{split}
             r_{\mathrm{cut},ij} =
-            \max \bigg( & \frac{\lambda_{cut}^{attractive}}{2}
+            \max \bigg( & R_i + R_j + R_{\mathrm{rounding},i}
+            + R_{\mathrm{rounding},j} + \frac{\lambda_{cut}^{attractive} - 1}{2}
             (\sigma_i + \sigma_j),  \\
             & R_i + R_j + R_{\mathrm{rounding},i} +
             R_{\mathrm{rounding},j} + \frac{\lambda_{cut}^{attractive}}{2}
@@ -654,6 +678,8 @@ class ALJ(AnisotropicPair):
         * ``average_simplices`` (`bool`, **optional**) - Whether to average over
           simplices. Defaults to ``True``. See class documentation for more
           information.
+        * ``central`` (`bool`, **optional**) - Whether to include the central
+          interaction :math:`U_0`. Defaults to ``True``.
 
         Type: `hoomd.data.typeparam.TypeParameter` [`tuple` [``particle_types``,
         ``particle_types``], `dict`]
@@ -699,6 +725,7 @@ class ALJ(AnisotropicPair):
                 contact_ratio_i=0.15,
                 contact_ratio_j=0.15,
                 average_simplices=True,
+                central=True,
                 len_keys=2,
             ),
         )
