@@ -63,26 +63,27 @@ class PYBIND11_EXPORT HelfrichMeshForceCompute : public MeshForceCompute
 
     /** Get per particle energies
 
-        @returns a Numpy array with per particle energies in increasing tag order.
+        @returns a Numpy array with per-particle energies in increasing tag order.
     */
     pybind11::object getCurvaturesPython();
 
     protected:
     GPUArray<helfrich_param_t> m_params; //!< Parameters
 
-    bool m_has_spontaneous_curvature
-        = false; //! Check if any particle type has a non-zero spontaneous curvature H0
+    //! Check if any particle type has a non-zero spontaneous curvature H0
+    bool m_has_spontaneous_curvature = false;
 
-    bool m_force_normals = false; //! Compute the normals in precomputeParameter() even without a
-                                  //! spontaneous curvature
+    //! Always compute the normals in precomputeParameter()
+    bool m_force_normals = false;
 
-    GPUArray<Scalar3>
-        m_sigma_dash; //! sum of the distances weighted by the bending angle over all neighbors
+    //! sum of the distances weighted by the bending angle over all neighbors
+    GPUArray<Scalar3> m_sigma_dash;
 
-    GPUArray<Scalar>
-        m_sigma; //! sum of the vectors weighted by the bending angle over all neighbors
-                 //
-    GPUArray<Scalar4> m_normal; //! normal vector at each vertex
+    //! sum of the vectors weighted by the bending angle over all neighbors
+    GPUArray<Scalar> m_sigma;
+
+    //! normal vector at each vertex
+    GPUArray<Scalar4> m_normal;
 
     Scalar m_sigma_diff_a;
     Scalar m_sigma_diff_b;

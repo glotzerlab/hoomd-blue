@@ -34,17 +34,17 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
     GPUArray<helfrich_param_t> params(m_pdata->getNTypes(), m_exec_conf);
     m_params.swap(params);
 
-    // allocate memory for the per-type normal verctors
+    // allocate memory for the per-type normal vectors
     GPUArray<Scalar3> tmp_sigma_dash(m_pdata->getMaxN(), m_exec_conf);
 
     m_sigma_dash.swap(tmp_sigma_dash);
 
-    // allocate memory for the per-type normal verctors
+    // allocate memory for the per-type normal vectors
     GPUArray<Scalar4> tmp_normal(m_pdata->getMaxN(), m_exec_conf);
 
     m_normal.swap(tmp_normal);
 
-    // allocate memory for the per-type normal verctors
+    // allocate memory for the per-type normal vectors
     GPUArray<Scalar> tmp_sigma(m_pdata->getMaxN(), m_exec_conf);
 
     m_sigma.swap(tmp_sigma);
@@ -64,7 +64,7 @@ HelfrichMeshForceCompute::~HelfrichMeshForceCompute()
     m_exec_conf->msg->notice(5) << "Destroying HelfrichMeshForceCompute" << endl;
     }
 
-/*! \param type Type of the angle to set parameters for
+/*! \param type Type of the particle to set parameters for
     \param K Stiffness parameter for the force computation
 
     Sets parameters for the potential of a particular angle type

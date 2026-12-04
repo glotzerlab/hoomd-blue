@@ -3,7 +3,7 @@
 
 #include "hoomd/HOOMDMath.h"
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
 #include <pybind11/pybind11.h>
 #endif
 
@@ -18,7 +18,7 @@ struct helfrich_param_t
     Scalar k;
     Scalar H0;
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
     helfrich_param_t() : k(0), H0(0) { }
 
     helfrich_param_t(pybind11::dict params)

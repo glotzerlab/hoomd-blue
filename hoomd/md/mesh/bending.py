@@ -150,17 +150,11 @@ class Helfrich(MeshPotential):
         super().__init__(mesh)
 
     def _apply_typeparam_dict(self, cpp_obj, simulation):
-        for typeparam in self._typeparam_dict.values():
-            try:
-                typeparam._attach(cpp_obj, simulation.state)
-            except ValueError as err:
-                raise err.__class__(
-                    f"For {type(self)} in TypeParameter {typeparam.name} {err!s}"
-                )
+        super(MeshPotential, self)._apply_typeparam_dict(cpp_obj, simulation)
 
     @log(category="particle", requires_run=True)
     def curvatures(self):
-        """(*N_particles*, ) `numpy.ndarray` of ``float``: Curvature \
+        """(*N_particles*, ) `numpy.ndarray` of ``float``: \
         Mean curvature at each particle :math:`[\\mathrm{length^{-1}}]`.
         """
         self._cpp_obj.compute(self._simulation.timestep)
