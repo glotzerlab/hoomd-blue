@@ -134,7 +134,6 @@ pybind11::object HelfrichMeshForceCompute::getCurvaturesPython()
     sortLocalTags();
     std::vector<double> local_curvature;
     local_curvature.reserve(m_pdata->getN());
-    ArrayHandle<unsigned int> h_tag(m_pdata->getTags(), access_location::host, access_mode::read);
     ArrayHandle<unsigned int> h_rtag(m_pdata->getRTags(), access_location::host, access_mode::read);
     ArrayHandle<Scalar> h_sigma(m_sigma, access_location::host, access_mode::read);
     ArrayHandle<Scalar3> h_sigma_dash(m_sigma_dash, access_location::host, access_mode::read);

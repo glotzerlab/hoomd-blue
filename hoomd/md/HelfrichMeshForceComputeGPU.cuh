@@ -52,7 +52,6 @@ cudaError_t gpu_compute_helfrich_force(Scalar4* d_force,
                                        const unsigned int* bpos_list,
                                        const unsigned int* n_bonds_list,
                                        helfrich_param_t* d_params,
-                                       const unsigned int n_bond_type,
                                        const bool has_spontaneous_curvature,
                                        int block_size);
     } // end namespace kernel

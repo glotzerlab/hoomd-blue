@@ -99,7 +99,6 @@ void HelfrichMeshForceComputeGPU::computeForces(uint64_t timestep)
                                        d_gpu_meshbond_pos_list.data,
                                        d_gpu_n_meshbond.data,
                                        d_params.data,
-                                       m_mesh_data->getMeshBondData()->getNTypes(),
                                        m_has_spontaneous_curvature,
                                        m_tuner_force->getParam()[0]);
 

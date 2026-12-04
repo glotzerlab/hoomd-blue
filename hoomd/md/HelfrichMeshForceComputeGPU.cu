@@ -264,7 +264,6 @@ cudaError_t gpu_compute_helfrich_sigma(Scalar* d_sigma,
     \param bpos_list Position of current index in list of mesh bonds stored on the GPU
     \param n_bonds_list List of numbers of mesh bonds stored on the GPU
     \param d_params K params packed as Scalar variables
-    \param n_bond_type number of mesh bond types
 */
 __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
                                                   Scalar* d_virial,
@@ -281,7 +280,6 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
                                                   const unsigned int* bpos_list,
                                                   const unsigned int* n_bonds_list,
                                                   helfrich_param_t* d_params,
-                                                  const unsigned int n_bond_type,
                                                   const bool has_spontaneous_curvature)
     {
     // start by identifying which particle we are to handle
@@ -609,7 +607,6 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
     \param bpos_list Position of current index in list of mesh bonds stored on the GPU
     \param n_bonds_list List of numbers of mesh bonds stored on the GPU
     \param d_params K params packed as Scalar variables
-    \param n_bond_type number of mesh bond types
     \param block_size Block size to use when performing calculations
 
     \returns Any error code resulting from the kernel launch
@@ -630,7 +627,6 @@ cudaError_t gpu_compute_helfrich_force(Scalar4* d_force,
                                        const unsigned int* bpos_list,
                                        const unsigned int* n_bonds_list,
                                        helfrich_param_t* d_params,
-                                       const unsigned int n_bond_type,
                                        const bool has_spontaneous_curvature,
                                        int block_size)
     {
@@ -658,7 +654,6 @@ cudaError_t gpu_compute_helfrich_force(Scalar4* d_force,
         bpos_list,
         n_bonds_list,
         d_params,
-        n_bond_type,
         has_spontaneous_curvature);
     return cudaSuccess;
     }
