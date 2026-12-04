@@ -128,6 +128,42 @@ class TestReverseNonequilibriumShearFlow:
                 snapshot.particles.velocity[1], snap.particles.velocity[1]
             )
 
+    def test_swapping_non_default_masses(self, simulation_factory, snap, flow):
+        flow.target_momentum = 2.0
+        if snap.communicator.rank == 0:
+            snap.particles.N = 4
+            # set particle position
+            snap.particles.position[0] = [1.0, 0.0, 2.0]
+            snap.particles.position[1] = [2.0, 0.3, 1.0]
+            snap.particles.position[2] = [1.0, -9.7, 3.0]
+            snap.particles.position[3] = [3.0, -10.0, 1.0]
+            # set particle velocities
+            snap.particles.velocity[0] = [-1.0, 4.0, 5.0]
+            snap.particles.velocity[1] = [-9.0, 1.0, 3.0]
+            snap.particles.velocity[2] = [4.0, -2.0, 4.0]
+            snap.particles.velocity[3] = [2.0, -4.0, -1.0]
+
+            # set particle mass
+            snap.particles.mass[0] = 2.0
+            snap.particles.mass[1] = 2.5
+            snap.particles.mass[2] = 0.5
+            snap.particles.mass[3] = 1.5
+
+        sim = simulation_factory(snap)
+        sim.operations.integrator = hoomd.md.Integrator(dt=0.09)
+        sim.operations.updaters.append(flow)
+        sim.run(1)
+
+        assert flow.summed_exchanged_momentum == 4.0
+
+        snap = sim.state.get_snapshot()
+        if snap.communicator.rank == 0:
+            # check that new v_x = swapped momentum / own mass between particle 0 and 2
+            assert np.allclose(snap.particles.velocity[0], [1.0, 4.0, 5.0])
+            assert np.allclose(snap.particles.velocity[1], [-9.0, 1.0, 3.0])
+            assert np.allclose(snap.particles.velocity[2], [-4.0, -2.0, 4.0])
+            assert np.allclose(snap.particles.velocity[3], [2.0, -4.0, -1.0])
+
     def test_swapping_at_different_timesteps(self, simulation_factory, snap, flow):
         flow.target_momentum = 2.0
         # set initial positions and velocities
