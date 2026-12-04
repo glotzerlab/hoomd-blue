@@ -133,7 +133,6 @@ def _two_body_alj(simulation_factory, two_particle_snapshot_factory, r, shape, p
     return sim, alj
 
 
-# With sigma = 1.5, M_ij = 2 * (R - sigma / 2) is -0.5 at every separation
 SPHERE_RADIUS = 0.5
 SPHERE = {"vertices": [], "faces": [], "rounding_radii": SPHERE_RADIUS}
 SPHERE_PARAMS = {
@@ -147,7 +146,7 @@ SPHERE_PARAMS = {
 def test_central_wca_energy_octahedron_tips(
     simulation_factory, two_particle_snapshot_factory
 ):
-    """The repulsive central term is a WCA potential in d = r - M_ij."""
+    """The repulsive central term is a WCA potential in r for any shape."""
     octahedron = [
         (0.5, 0, 0),
         (-0.5, 0, 0),
@@ -167,7 +166,7 @@ def test_central_wca_energy_octahedron_tips(
         [4, 2, 1],
     ]
     vertex_distance = 0.5
-    insphere_diameter = 1 / np.sqrt(3)
+    sigma = 1.0
     gap = 0.03
     r = 2 * vertex_distance + gap
     _, alj = _two_body_alj(
@@ -176,17 +175,16 @@ def test_central_wca_energy_octahedron_tips(
         r,
         {"vertices": octahedron, "faces": faces},
         {
-            "sigma_i": insphere_diameter,
-            "sigma_j": insphere_diameter,
+            "sigma_i": sigma,
+            "sigma_j": sigma,
             "alpha": 0,
             "contact_ratio_i": 0.01,
             "contact_ratio_j": 0.01,
         },
     )
 
-    d = r - 2 * (vertex_distance - insphere_diameter / 2)
-    assert _wca(d, insphere_diameter) > 0
-    np.testing.assert_allclose(alj.energy, _wca(d, insphere_diameter), rtol=1e-6)
+    assert _wca(r, sigma) > 0
+    np.testing.assert_allclose(alj.energy, _wca(r, sigma), rtol=1e-6)
 
 
 def test_central_wca_force_is_energy_derivative(
@@ -223,11 +221,11 @@ def test_central_wca_force_is_energy_derivative(
 def test_central_wca_zero_past_cutoff(
     simulation_factory, two_particle_snapshot_factory
 ):
-    """The repulsive central term vanishes for d >= 2^(1/6) sigma."""
+    """The repulsive central term vanishes for r >= 2^(1/6) sigma."""
     sim, alj = _two_body_alj(
         simulation_factory,
         two_particle_snapshot_factory,
-        1.25,
+        1.75,
         SPHERE,
         {**SPHERE_PARAMS, "alpha": 0},
     )
