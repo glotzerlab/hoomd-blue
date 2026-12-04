@@ -133,7 +133,7 @@ def _two_body_alj(simulation_factory, two_particle_snapshot_factory, r, shape, p
     return sim, alj
 
 
-# With sigma = 1.5, M_ij = 2 * (R - sigma / 2) is -0.5 at every separation and orientation.
+# With sigma = 1.5, M_ij = 2 * (R - sigma / 2) is -0.5 at every separation
 SPHERE_RADIUS = 0.5
 SPHERE = {"vertices": [], "faces": [], "rounding_radii": SPHERE_RADIUS}
 SPHERE_PARAMS = {
