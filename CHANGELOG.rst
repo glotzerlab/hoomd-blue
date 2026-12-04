@@ -25,6 +25,7 @@ Next release
 * Prevent out of bounds shared memory access when using ``FIRE`` on the GPU (#2350).
 * Prevent out of bounds shared memory access when using ``Langevin`` on the GPU (#2350).
 * Prevent particles from being lost when using ``hoomd.md.deform.LeesEdwardsBoxDeformer`` with MPI domain decomposition (#2399).
+* ``hoomd.md.pair.DPD`` and ``hoomd.md.pair.DPDLJ`` compute the virial from the total pair force (conservative, dissipative, and random) (#2400).
 
 7.x
 ---
