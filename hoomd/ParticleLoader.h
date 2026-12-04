@@ -1,9 +1,13 @@
 // Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
+#pragma once
+
 #ifndef __NVCC__
 #include "hoomd/ParticleData.h"
 #include "hoomd/SystemDefinition.h"
+#else
+#include "hoomd/HOOMDMath.h"
 #endif // __NVCC__
 
 #ifdef __NVCC__
