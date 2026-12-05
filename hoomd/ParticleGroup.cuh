@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "CachedAllocator.h"
@@ -14,10 +14,10 @@ namespace hoomd
 namespace kernel
     {
 //! GPU method for rebuilding the index list of a ParticleGroup
-hipError_t gpu_rebuild_index_list(unsigned int N,
-                                  unsigned int* d_is_member_tag,
-                                  unsigned int* d_is_member,
-                                  unsigned int* d_tag);
+cudaError_t gpu_rebuild_index_list(unsigned int N,
+                                   unsigned int* d_is_member_tag,
+                                   unsigned int* d_is_member,
+                                   unsigned int* d_tag);
 
 //! GPU method for compacting the group member indices
 /*! \param N number of local particles
@@ -27,12 +27,12 @@ hipError_t gpu_rebuild_index_list(unsigned int N,
     \param d_tag Array of tags
     \param num_local_members Number of members on the local processor (return value)
 */
-hipError_t gpu_compact_index_list(unsigned int N,
-                                  unsigned int* d_is_member,
-                                  unsigned int* d_member_idx,
-                                  unsigned int& num_local_members,
-                                  unsigned int* d_tmp,
-                                  CachedAllocator& alloc);
+cudaError_t gpu_compact_index_list(unsigned int N,
+                                   unsigned int* d_is_member,
+                                   unsigned int* d_member_idx,
+                                   unsigned int& num_local_members,
+                                   unsigned int* d_tmp,
+                                   CachedAllocator& alloc);
 
     } // namespace kernel
 

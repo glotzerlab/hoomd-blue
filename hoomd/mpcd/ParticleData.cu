@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*!
@@ -13,7 +13,6 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wconversion"
 #include <cub/device/device_partition.cuh>
-#include <cub/iterator/counting_input_iterator.cuh>
 #include <thrust/iterator/counting_iterator.h>
 #pragma GCC diagnostic pop
 

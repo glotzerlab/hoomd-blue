@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*!
@@ -9,7 +9,7 @@
 #ifndef MPCD_REJECTION_VIRTUAL_PARTICLE_FILLER_GPU_H_
 #define MPCD_REJECTION_VIRTUAL_PARTICLE_FILLER_GPU_H_
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -274,28 +274,28 @@ template<class Geometry> void RejectionVirtualParticleFillerGPU<Geometry>::fill(
             CHECK_CUDA_ERROR();
         m_tuner2->end();
 
-            // the kernel only records draws that exceeded the capacity, so zero means no overflow.
-            // an overflowed fill is redone, so its particles are not compacted
-            max_observed = m_max_observed.readFlags();
-            if (max_observed > this->m_alloc_per_cell)
-                {
-                continue;
-                }
+        // the kernel only records draws that exceeded the capacity, so zero means no overflow.
+        // an overflowed fill is redone, so its particles are not compacted
+        max_observed = m_max_observed.readFlags();
+        if (max_observed > this->m_alloc_per_cell)
+            {
+            continue;
+            }
 
-                {
-                // compact the selected particles down with CUB
-                void* d_tmp_storage = NULL;
-                size_t tmp_storage_bytes = 0;
-                mpcd::gpu::compact_virtual_particle_indices(d_tmp_storage,
-                                                            tmp_storage_bytes,
-                                                            d_keep_particles.data,
-                                                            num_virtual_max,
-                                                            d_keep_indices.data,
-                                                            m_num_keep.getDeviceFlags());
-                ScopedAllocation<unsigned char> d_tmp_alloc(
-                    this->m_exec_conf->getCachedAllocator(),
-                    (tmp_storage_bytes > 0) ? tmp_storage_bytes : 1);
-                d_tmp_storage = (void*)d_tmp_alloc();
+            {
+            // compact the selected particles down with CUB
+            void* d_tmp_storage = NULL;
+            size_t tmp_storage_bytes = 0;
+            mpcd::gpu::compact_virtual_particle_indices(d_tmp_storage,
+                                                        tmp_storage_bytes,
+                                                        d_keep_particles.data,
+                                                        num_virtual_max,
+                                                        d_keep_indices.data,
+                                                        m_num_keep.getDeviceFlags());
+            ScopedAllocation<unsigned char> d_tmp_alloc(this->m_exec_conf->getCachedAllocator(),
+                                                        (tmp_storage_bytes > 0) ? tmp_storage_bytes
+                                                                                : 1);
+            d_tmp_storage = (void*)d_tmp_alloc();
 
             // run selection
             mpcd::gpu::compact_virtual_particle_indices(d_tmp_storage,
@@ -305,7 +305,9 @@ template<class Geometry> void RejectionVirtualParticleFillerGPU<Geometry>::fill(
                                                         d_keep_indices.data,
                                                         m_num_keep.getDeviceFlags());
             }
-        } while (max_observed > this->m_alloc_per_cell);
+        }
+    while (max_observed > this->m_alloc_per_cell)
+        ;
 
     // Step 3: Allocate memory for the new virtual particles and copy them in. The tags can only be
     // assigned now because the number that survived rejection is not known in advance.

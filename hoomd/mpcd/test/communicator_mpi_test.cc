@@ -1,10 +1,10 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #ifdef ENABLE_MPI
 
 #include "hoomd/mpcd/Communicator.h"
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/mpcd/CommunicatorGPU.h"
 #endif
 
@@ -989,7 +989,7 @@ UP_TEST(mpcd_communicator_overdecompose_test)
     }
 UP_SUITE_END()
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 std::shared_ptr<mpcd::Communicator>
 gpu_communicator_creator(std::shared_ptr<SystemDefinition> sysdef, unsigned int nstages)
     {
@@ -1062,5 +1062,5 @@ UP_TEST(mpcd_communicator_migrate_ortho_test_GPU_two_stage)
 
 UP_SUITE_END()
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 #endif // ENABLE_MPI

@@ -1,11 +1,11 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file SFCPackTunerGPU.cc
     \brief Defines the SFCPackTunerGPU class
 */
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 #include "SFCPackTunerGPU.h"
 #include "SFCPackTunerGPU.cuh"

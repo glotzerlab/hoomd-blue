@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "TwoStepLangevinBase.h"
@@ -210,7 +210,7 @@ template<class Manifold> void TwoStepRATTLELangevin<Manifold>::integrateStepOne(
 
         // particles may have been moved slightly outside the box by the above steps, wrap them back
         // into place
-        box.wrap(h_pos.data[j], h_image.data[j]);
+        box.wrap(h_pos.data[j], h_vel.data[j], h_image.data[j]);
         }
 
     if (m_aniso)

@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "HOOMDMath.h"
@@ -13,7 +13,7 @@
     \brief Declares the CellList class
 */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -401,7 +401,7 @@ class PYBIND11_EXPORT CellList : public Compute
 namespace detail
     {
 //! Export the CellList class to python
-#ifndef __HIPCC__
+#ifndef __NVCC__
 void export_CellList(pybind11::module& m);
 #endif
     } // end namespace detail

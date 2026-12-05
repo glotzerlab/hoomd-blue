@@ -1,10 +1,10 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #ifndef __COMMUNICATOR_GRID_GPU_H__
 #define __COMMUNICATOR_GRID_GPU_H__
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "CommunicatorGrid.h"
 
 namespace hoomd

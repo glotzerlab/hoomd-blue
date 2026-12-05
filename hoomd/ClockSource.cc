@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file ClockSource.cc
@@ -40,7 +40,6 @@ std::string ClockSource::formatHMS(int64_t t)
     return str.str();
     }
 
-#ifndef __HIP_DEVICE_COMPILE__
 namespace detail
     {
 void export_ClockSource(pybind11::module& m)
@@ -48,5 +47,4 @@ void export_ClockSource(pybind11::module& m)
     pybind11::class_<ClockSource>(m, "ClockSource").def("getTime", &ClockSource::getTime);
     }
     } // namespace detail
-#endif
     } // namespace hoomd

@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 // this include is necessary to get MPI included before anything else to support intel MPI
@@ -209,7 +209,7 @@ UP_TEST(getter_setter_tests)
 /*UP_TEST( run_tests )
     {
     Py_Initialize();
-    #ifdef ENABLE_HIP
+    #ifdef ENABLE_GPU
     g_gpu_error_checking = true;
     #endif
 

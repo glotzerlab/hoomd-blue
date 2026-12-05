@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*!
@@ -11,7 +11,7 @@
 
 #include "hoomd/HOOMDMath.h"
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #define HOSTDEVICE __host__ __device__
 #define INLINE inline
 #else
@@ -114,13 +114,13 @@ class __attribute__((visibility("default"))) BlockForce
         m_H_minus_w = Scalar(0.5) * (H - w);
         }
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
     //! Get the unique name of this force
     static std::string getName()
         {
         return std::string("BlockForce");
         }
-#endif // __HIPCC__
+#endif // __NVCC__
 
     private:
     Scalar m_F;         //!< Constant force

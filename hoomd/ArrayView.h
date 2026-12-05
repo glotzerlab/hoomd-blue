@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file ArrayView.h
@@ -8,7 +8,7 @@
 #ifndef __ARRAY_VIEW_H__
 #define __ARRAY_VIEW_H__
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
 #include <functional>
 #include <pybind11/pybind11.h>
 #include <string>

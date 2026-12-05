@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*!
@@ -10,7 +10,7 @@
 
 #ifdef ENABLE_MPI
 #include "Communicator.h"
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "CommunicatorGPU.h"
 #endif
 #endif
@@ -34,13 +34,13 @@ mpcd::Integrator::Integrator(std::shared_ptr<SystemDefinition> sysdef, Scalar de
     if (m_pdata->getDomainDecomposition())
         {
         std::shared_ptr<mpcd::Communicator> mpcd_comm;
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
         if (m_exec_conf->isCUDAEnabled())
             {
             mpcd_comm = std::make_shared<mpcd::CommunicatorGPU>(sysdef);
             }
         else
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
             {
             mpcd_comm = std::make_shared<mpcd::Communicator>(sysdef);
             }
@@ -67,6 +67,12 @@ mpcd::Integrator::~Integrator()
  */
 void mpcd::Integrator::update(uint64_t timestep)
     {
+    // MPCD does not currently support box deformers
+    if (m_box_deformer)
+        {
+        throw std::runtime_error("MPCDIntegrator does not yet support box deformers.");
+        }
+
     // remove leftover virtual particles, communicate MPCD particles, and refill
     if (checkCollide(timestep))
         {
@@ -221,6 +227,16 @@ void mpcd::Integrator::syncCellList()
     for (auto& filler : m_fillers)
         {
         filler->setCellList(m_cl);
+        }
+    }
+
+//! Set the rigid body definition for the collision method
+void mpcd::Integrator::setRigid(std::shared_ptr<hoomd::md::ForceComposite> new_rigid)
+    {
+    IntegratorTwoStep::setRigid(new_rigid);
+    if (m_collide)
+        {
+        m_collide->setRigid(new_rigid);
         }
     }
 

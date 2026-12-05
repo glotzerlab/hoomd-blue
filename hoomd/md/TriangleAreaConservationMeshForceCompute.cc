@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "TriangleAreaConservationMeshForceCompute.h"
@@ -283,7 +283,7 @@ void TriangleAreaConservationMeshForceCompute::computeForces(uint64_t timestep)
     if (m_pdata->getDomainDecomposition())
         {
         MPI_Allreduce(MPI_IN_PLACE,
-                      &global_area[0],
+                      global_area.data(),
                       n_types,
                       MPI_HOOMD_SCALAR,
                       MPI_SUM,

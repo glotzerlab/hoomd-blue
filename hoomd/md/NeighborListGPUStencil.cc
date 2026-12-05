@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file NeighborListGPUStencil.cc
@@ -142,10 +142,10 @@ void NeighborListGPUStencil::sortTypes()
 
         if (swap)
             {
-            hipMemcpy(d_pids.data,
-                      d_pids_alt(),
-                      sizeof(unsigned int) * m_pdata->getN(),
-                      hipMemcpyDeviceToDevice);
+            cudaMemcpy(d_pids.data,
+                       d_pids_alt(),
+                       sizeof(unsigned int) * m_pdata->getN(),
+                       cudaMemcpyDeviceToDevice);
             }
         }
     }

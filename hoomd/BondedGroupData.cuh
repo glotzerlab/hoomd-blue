@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file BondedGroupData.cuh
@@ -13,7 +13,7 @@
 
 namespace hoomd
     {
-#ifdef __HIPCC__
+#ifdef __NVCC__
 //! Sentinel value
 const unsigned int GROUP_NOT_LOCAL = 0xffffffff;
 

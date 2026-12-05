@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file Integrator.cuh
@@ -61,14 +61,14 @@ struct gpu_force_list
     };
 
 //! Driver for gpu_integrator_sum_net_force_kernel()
-hipError_t gpu_integrator_sum_net_force(Scalar4* d_net_force,
-                                        Scalar* d_net_virial,
-                                        const size_t virial_pitch,
-                                        Scalar4* d_net_torque,
-                                        const gpu_force_list& force_list,
-                                        unsigned int nparticles,
-                                        bool clear,
-                                        bool compute_virial);
+cudaError_t gpu_integrator_sum_net_force(Scalar4* d_net_force,
+                                         Scalar* d_net_virial,
+                                         const size_t virial_pitch,
+                                         Scalar4* d_net_torque,
+                                         const gpu_force_list& force_list,
+                                         unsigned int nparticles,
+                                         bool clear,
+                                         bool compute_virial);
 
     } // end namespace kernel
 

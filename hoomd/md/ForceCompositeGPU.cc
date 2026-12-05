@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "ForceCompositeGPU.h"
@@ -132,8 +132,8 @@ void ForceCompositeGPU::computeForces(uint64_t timestep)
 
         if (nelem != 0)
             {
-            hipMemsetAsync(d_force.data, 0, sizeof(Scalar4) * nelem);
-            hipMemsetAsync(d_torque.data, 0, sizeof(Scalar4) * nelem);
+            cudaMemsetAsync(d_force.data, 0, sizeof(Scalar4) * nelem);
+            cudaMemsetAsync(d_torque.data, 0, sizeof(Scalar4) * nelem);
             }
 
         if (m_exec_conf->isCUDAErrorCheckingEnabled())
@@ -198,7 +198,7 @@ void ForceCompositeGPU::computeForces(uint64_t timestep)
 
         if (nelem != 0)
             {
-            hipMemsetAsync(d_virial.data, 0, sizeof(Scalar) * m_virial.getNumElements());
+            cudaMemsetAsync(d_virial.data, 0, sizeof(Scalar) * m_virial.getNumElements());
             }
 
         if (m_exec_conf->isCUDAErrorCheckingEnabled())

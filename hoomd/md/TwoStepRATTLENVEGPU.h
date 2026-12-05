@@ -1,10 +1,10 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #ifndef __TWO_STEP_RATTLE_NVE_GPU_H__
 #define __TWO_STEP_RATTLE_NVE_GPU_H__
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 /*! \file TwoStepRATTLENVEGPU.h
 \brief Declares the TwoStepRATTLENVEGPU class
@@ -20,7 +20,7 @@
 #include "hoomd/HOOMDMPI.h"
 #endif
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -368,5 +368,5 @@ void export_TwoStepRATTLENVEGPU(pybind11::module& m, const std::string& name)
     } // end namespace md
     } // end namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 #endif // #ifndef __TWO_STEP_RATTLE_NVE_GPU_H__

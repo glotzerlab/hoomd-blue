@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include <pybind11/pybind11.h>
@@ -84,6 +84,9 @@ void export_AnisoPotentialPairPatchyMie(pybind11::module& m);
 void export_AnisoPotentialPairPatchyYukawa(pybind11::module& m);
 void export_AnisoPotentialPairPatchyTable(pybind11::module& m);
 
+void export_FrictionPairFrictionLJLinear(pybind11::module& m);
+void export_FrictionPairFrictionLJCoulomb(pybind11::module& m);
+void export_FrictionPairFrictionLJCoulombNewton(pybind11::module& m);
 void export_MeshForceCompute(pybind11::module& m);
 
 void export_PotentialBondHarmonic(pybind11::module& m);
@@ -178,7 +181,10 @@ void export_ManifoldZCylinder(pybind11::module& m);
 void export_AlchemicalMDParticles(pybind11::module& m);
 void export_PotentialPairAlchemicalLJGauss(pybind11::module& m);
 
-#ifdef ENABLE_HIP
+void export_BoxDeformer(pybind11::module& m);
+void export_LeesEdwardsBoxDeformer(pybind11::module& m);
+
+#ifdef ENABLE_GPU
 
 void export_ActiveForceConstraintComputeCylinderGPU(pybind11::module& m);
 void export_ActiveForceConstraintComputeDiamondGPU(pybind11::module& m);
@@ -249,6 +255,10 @@ void export_AnisoPotentialPairPatchyLJGPU(pybind11::module& m);
 void export_AnisoPotentialPairPatchyMieGPU(pybind11::module& m);
 void export_AnisoPotentialPairPatchyYukawaGPU(pybind11::module& m);
 void export_AnisoPotentialPairPatchyTableGPU(pybind11::module& m);
+
+void export_FrictionPairFrictionLJLinearGPU(pybind11::module& m);
+void export_FrictionPairFrictionLJCoulombGPU(pybind11::module& m);
+void export_FrictionPairFrictionLJCoulombNewtonGPU(pybind11::module& m);
 
 void export_PotentialBondHarmonicGPU(pybind11::module& m);
 void export_PotentialBondFENEGPU(pybind11::module& m);
@@ -399,6 +409,10 @@ PYBIND11_MODULE(_md, m)
     export_AnisoPotentialPairPatchyYukawa(m);
     export_AnisoPotentialPairPatchyTable(m);
 
+    export_FrictionPairFrictionLJLinear(m);
+    export_FrictionPairFrictionLJCoulomb(m);
+    export_FrictionPairFrictionLJCoulombNewton(m);
+
     export_PotentialPairDPDThermoDPD(m);
     export_PotentialPairDPDThermoLJ(m);
 
@@ -446,7 +460,7 @@ PYBIND11_MODULE(_md, m)
     export_PotentialExternalWallGauss(m);
     export_PotentialExternalWallMorse(m);
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
     export_NeighborListGPU(m);
     export_NeighborListGPUBinned(m);
     export_NeighborListGPUStencil(m);
@@ -492,6 +506,10 @@ PYBIND11_MODULE(_md, m)
     export_AnisoPotentialPairDipoleGPU(m);
     export_AnisoPotentialPairYLZGPU(m);
     export_AnisoPotentialPairGBGPU(m);
+
+    export_FrictionPairFrictionLJLinearGPU(m);
+    export_FrictionPairFrictionLJCoulombGPU(m);
+    export_FrictionPairFrictionLJCoulombNewtonGPU(m);
 
     export_AnisoPotentialPairPatchyExpandedGaussianGPU(m);
     ;
@@ -599,7 +617,7 @@ PYBIND11_MODULE(_md, m)
     export_TwoStepRATTLENVEPrimitive(m);
     export_TwoStepRATTLENVESphere(m);
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
     export_TwoStepConstantVolumeGPU(m);
     export_TwoStepLangevinGPU(m);
     export_TwoStepBDGPU(m);
@@ -640,4 +658,8 @@ PYBIND11_MODULE(_md, m)
     export_ManifoldXYPlane(m);
     export_ManifoldPrimitive(m);
     export_ManifoldSphere(m);
+
+    // deformers
+    export_BoxDeformer(m);
+    export_LeesEdwardsBoxDeformer(m);
     }

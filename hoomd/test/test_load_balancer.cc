@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #ifdef ENABLE_MPI
@@ -16,7 +16,7 @@ HOOMD_UP_MAIN();
 #include "hoomd/Communicator.h"
 #include "hoomd/ExecutionConfiguration.h"
 #include "hoomd/LoadBalancer.h"
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/LoadBalancerGPU.h"
 #endif
 
@@ -405,7 +405,7 @@ UP_TEST(LoadBalancer_test_ghost)
     test_load_balancer_ghost<LoadBalancer>(exec_conf, BoxDim(1.0, -.6, .7, .5));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! Tests basic particle redistribution on the GPU
 UP_TEST(LoadBalancerGPU_test_basic)
     {
@@ -444,6 +444,6 @@ UP_TEST(LoadBalancerGPU_test_ghost)
     // triclinic box 2
     test_load_balancer_ghost<LoadBalancerGPU>(exec_conf, BoxDim(1.0, -.6, .7, .5));
     }
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 
 #endif // ENABLE_MPI

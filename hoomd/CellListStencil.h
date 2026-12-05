@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "CellList.h"
@@ -8,7 +8,7 @@
     \brief Declares the CellListStencil class
 */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -107,7 +107,7 @@ class PYBIND11_EXPORT CellListStencil : public Compute
 namespace detail
     {
 //! Exports CellListStencil to python
-#ifndef __HIPCC__
+#ifndef __NVCC__
 void export_CellListStencil(pybind11::module& m);
 #endif
     } // end namespace detail

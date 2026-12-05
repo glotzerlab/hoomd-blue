@@ -1,4 +1,4 @@
-# Copyright (c) 2009-2025 The Regents of the University of Michigan.
+# Copyright (c) 2009-2026 The Regents of the University of Michigan.
 # Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 """In molecular dynamics simulations, HOOMD-blue numerically integrates the degrees
@@ -23,6 +23,7 @@ from hoomd.md import bond
 from hoomd.md import compute
 from hoomd.md import constrain
 from hoomd.md import data
+from hoomd.md import deform
 from hoomd.md import dihedral
 from hoomd.md import external
 from hoomd.md import force
@@ -50,6 +51,7 @@ __all__ = [
     "compute",
     "constrain",
     "data",
+    "deform",
     "dihedral",
     "external",
     "force",

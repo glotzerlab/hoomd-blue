@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 // this include is necessary to get MPI included before anything else to support intel MPI
@@ -12,7 +12,7 @@
 #include "hoomd/CellList.h"
 #include "hoomd/Initializers.h"
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/CellListGPU.h"
 #endif
 
@@ -508,7 +508,7 @@ UP_TEST(CellList_small)
         new ExecutionConfiguration(ExecutionConfiguration::CPU)));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! test case for celllist_small_test on the GPU
 UP_TEST(CellListGPU_small)
     {
@@ -575,7 +575,7 @@ UP_TEST(CellList_large)
         new ExecutionConfiguration(ExecutionConfiguration::CPU)));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! test case for celllist_large_test on the GPU
 UP_TEST(CellListGPU_large)
     {

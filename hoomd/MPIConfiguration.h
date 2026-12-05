@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #pragma once
@@ -16,7 +16,7 @@
     \brief Declares MPIConfiguration, which initializes the MPI environment
 */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -173,7 +173,7 @@ class PYBIND11_EXPORT MPIConfiguration
 namespace detail
     {
 //! Exports MPIConfiguration to python
-#ifndef __HIPCC__
+#ifndef __NVCC__
 void export_MPIConfiguration(pybind11::module& m);
 #endif
 

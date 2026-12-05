@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "ComputeFreeVolumeGPU.cuh"
@@ -32,7 +32,7 @@ namespace hpmc
 namespace detail
     {
 //! HPMC kernel for ComputeFreeVolumeGPU
-template hipError_t
+template cudaError_t
 gpu_hpmc_free_volume<SHAPE_CLASS(SHAPE)>(const hpmc_free_volume_args_t& args,
                                          const typename SHAPE_CLASS(SHAPE)::param_type* d_params);
     } // namespace detail

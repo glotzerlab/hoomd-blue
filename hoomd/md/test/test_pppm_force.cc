@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 // this include is necessary to get MPI included before anything else to support intel MPI
@@ -11,7 +11,7 @@
 #include <iostream>
 
 #include "hoomd/md/PPPMForceCompute.h"
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/md/PPPMForceComputeGPU.h"
 #endif
 
@@ -227,7 +227,7 @@ std::shared_ptr<PPPMForceCompute> base_class_pppm_creator(std::shared_ptr<System
     return std::shared_ptr<PPPMForceCompute>(new PPPMForceCompute(sysdef, nlist, group));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! PPPMForceComputeGPU creator for unit tests
 std::shared_ptr<PPPMForceCompute> gpu_pppm_creator(std::shared_ptr<SystemDefinition> sysdef,
                                                    std::shared_ptr<NeighborList> nlist,
@@ -257,7 +257,7 @@ UP_TEST(PPPMForceCompute_triclinic)
             new ExecutionConfiguration(ExecutionConfiguration::CPU)));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! test case for bond forces on the GPU
 UP_TEST(PPPMForceComputeGPU_basic)
     {

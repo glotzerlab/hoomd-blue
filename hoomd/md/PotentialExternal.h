@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "hoomd/ForceCompute.h"
@@ -13,7 +13,7 @@
     \brief Declares a class for computing an external force field
 */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -91,11 +91,6 @@ template<class evaluator> PotentialExternal<evaluator>::~PotentialExternal() { }
 */
 template<class evaluator> void PotentialExternal<evaluator>::computeForces(uint64_t timestep)
     {
-    if (std::is_same<evaluator, EvaluatorExternalPeriodic>() && m_sysdef->getNDimensions() == 2)
-        {
-        throw std::runtime_error("The external periodic potential is not valid in 2D boxes.");
-        }
-
     assert(m_pdata);
     // access the particle data arrays
     ArrayHandle<Scalar4> h_pos(m_pdata->getPositions(), access_location::host, access_mode::read);

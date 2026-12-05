@@ -1,4 +1,4 @@
-# Copyright (c) 2009-2025 The Regents of the University of Michigan.
+# Copyright (c) 2009-2026 The Regents of the University of Michigan.
 # Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 import hoomd
@@ -214,10 +214,12 @@ def test_kernel_parameters(
 # Test Logging
 @pytest.mark.parametrize(
     "cls, expected_namespace, expected_loggables",
-    zip(
-        (md.angle.Angle, md.angle.Harmonic, md.angle.CosineSquared, md.angle.Table),
-        itertools.repeat(("md", "angle")),
-        itertools.repeat(expected_loggable_params),
+    list(
+        zip(
+            (md.angle.Angle, md.angle.Harmonic, md.angle.CosineSquared, md.angle.Table),
+            itertools.repeat(("md", "angle")),
+            itertools.repeat(expected_loggable_params),
+        )
     ),
 )
 def test_logging(cls, expected_namespace, expected_loggables):

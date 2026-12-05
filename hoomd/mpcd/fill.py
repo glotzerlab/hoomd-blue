@@ -1,4 +1,4 @@
-# Copyright (c) 2009-2025 The Regents of the University of Michigan.
+# Copyright (c) 2009-2026 The Regents of the University of Michigan.
 # Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 r"""Virtual particles are MPCD particles that are added to ensure MPCD
@@ -45,8 +45,6 @@ class VirtualParticleFiller(Operation):
 
     {inherited}
 
-    ----------
-
     **Members defined in** `VirtualParticleFiller`:
 
     Attributes:
@@ -90,7 +88,6 @@ class VirtualParticleFiller(Operation):
     _doc_inherited = (
         Operation._doc_inherited
         + """
-    ----------
 
     **Members inherited from**
     `VirtualParticleFiller <hoomd.mpcd.fill.VirtualParticleFiller>`:
@@ -175,8 +172,6 @@ class GeometryFiller(VirtualParticleFiller):
 
     {inherited}
 
-    ----------
-
     **Members defined in** `GeometryFiller`:
 
     Attributes:
@@ -257,102 +252,6 @@ class GeometryFiller(VirtualParticleFiller):
     @classmethod
     def _register_cpp_class(cls, geometry, module, cpp_class_name):
         cls._cpp_class_map[geometry] = (module, cpp_class_name)
-
-
-class TriangulatedGeometryFiller(VirtualParticleFiller):
-    """Virtual-particle filler for a triangulated geometry.
-
-    Args:
-        type (str): Type of particles to fill.
-        density (float): Particle number density.
-        kT (hoomd.variant.variant_like): Temperature of particles.
-        geometry (hoomd.mpcd.geometry.TriangulatedGeometry): Surface to fill around.
-        num_classify_trials (int): Number of trial points drawn per collision
-            cell for classification, or 0 to determine it from `density`.
-
-    Virtual particles are inserted in the collision cells that are sliced by
-    the triangulated geometry. The cells are classified and the virtual particles
-    are distributed in the same way as for `GeometryFiller`, and the triangles
-    near each cell that needs filling are stored during classification. A trial
-    point or drawn particle is in the solid if it lies on the side of the nearest
-    triangle that its normal points to, so the triangles must be wound so that
-    their normals point out of the fluid. The classification is performed once
-    and repeated only if the box changes.
-
-    .. rubric:: Example:
-
-    Filler for triangulated plate geometry.
-
-    .. code-block:: python
-
-        vertices = numpy.array(
-            [[-5, 2.5, -5], [-5, 2.5, 5], [5, 2.5, -5], [5, 2.5, 5]]
-        )
-        triangles = numpy.array([[0, 1, 3], [0, 3, 2]])
-        plate = hoomd.mpcd.geometry.TriangulatedGeometry(
-            simulation, vertices, triangles, unwrap_distance=0.0
-        )
-        filler = hoomd.mpcd.fill.TriangulatedGeometryFiller(
-            type="A", density=5.0, kT=1.0, geometry=plate
-        )
-        simulation.operations.integrator.virtual_particle_fillers = [filler]
-
-    {inherited}
-
-    **Members defined in** `TriangulatedGeometryFiller`:
-
-    Attributes:
-        geometry (hoomd.mpcd.geometry.TriangulatedGeometry): Surface to fill around
-            (*read only*).
-
-        num_classify_trials (int): Number of trial points drawn per collision
-            cell for classification (*read only*).
-
-            If 0, the number is chosen in the same way as for `GeometryFiller`.
-
-    """
-
-    __doc__ = inspect.cleandoc(__doc__).replace(
-        "{inherited}", inspect.cleandoc(VirtualParticleFiller._doc_inherited)
-    )
-
-    def __init__(self, type, density, kT, geometry, num_classify_trials=0):
-        super().__init__(type, density, kT)
-
-        if not isinstance(geometry, TriangulatedGeometry):
-            raise TypeError("Geometry must be a TriangulatedGeometry")
-
-        self._geometry = geometry
-        self._num_classify_trials = int(num_classify_trials)
-
-    @property
-    def geometry(self):
-        """hoomd.mpcd.geometry.TriangulatedGeometry: Surface to fill around."""
-        return self._geometry
-
-    @property
-    def num_classify_trials(self):
-        """int: Number of trial points drawn per collision cell for classification."""
-        return self._num_classify_trials
-
-    def _attach_hook(self):
-        sim = self._simulation
-
-        if isinstance(sim.device, hoomd.device.GPU):
-            class_ = _mpcd.TriangulatedGeometryFillerGPU
-        else:
-            class_ = _mpcd.TriangulatedGeometryFiller
-
-        self._cpp_obj = class_(
-            sim.state._cpp_sys_def,
-            self.type,
-            self.density,
-            self.kT,
-            self.geometry._cpp_obj,
-            self.num_classify_trials,
-        )
-
-        super()._attach_hook()
 
 
 __all__ = [

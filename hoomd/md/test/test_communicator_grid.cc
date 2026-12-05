@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #ifdef ENABLE_MPI
@@ -13,7 +13,7 @@ HOOMD_UP_MAIN()
 
 #include "hoomd/md/CommunicatorGrid.h"
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/md/CommunicatorGridGPU.h"
 #endif
 
@@ -334,7 +334,7 @@ UP_TEST(CommunicateGrid_test_positions)
             new ExecutionConfiguration(ExecutionConfiguration::CPU)));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! Basic ghost grid exchange test on GPU
 UP_TEST(CommunicateGrid_test_basic_GPU)
     {

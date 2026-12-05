@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file LoadBalancerGPU.h
@@ -6,11 +6,11 @@
    the GPU
 */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 #pragma once
 
@@ -64,4 +64,4 @@ void export_LoadBalancerGPU(pybind11::module& m);
 
     } // end namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU

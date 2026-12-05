@@ -1,11 +1,11 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "hoomd/CellList.h"
 #include "hoomd/CellListStencil.h"
 #include "hoomd/Initializers.h"
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 #include "hoomd/CellListGPU.h"
 #endif
 
@@ -180,7 +180,7 @@ UP_TEST(CellListStencil_cpu)
         new ExecutionConfiguration(ExecutionConfiguration::CPU)));
     }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 //! test case for cell list stencil on the GPU
 UP_TEST(CellListStencil_gpu)
     {

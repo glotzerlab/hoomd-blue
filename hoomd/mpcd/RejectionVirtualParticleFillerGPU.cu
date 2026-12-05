@@ -1,12 +1,10 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*!
  * \file mpcd/RejectionVirtualParticleFillerGPU.cu
  * \brief Definition of CUDA kernels for mpcd::RejectionVirtualParticleFillerGPU
  */
-
-#include "RejectionVirtualParticleFillerGPU.cuh"
 
 #include <cub/cub.cuh>
 #include <thrust/iterator/counting_iterator.h>

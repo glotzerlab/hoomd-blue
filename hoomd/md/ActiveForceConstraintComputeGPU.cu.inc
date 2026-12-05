@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 // See md/CMakeLists.txt for the source of these variables to be processed by CMake's
@@ -17,7 +17,7 @@ namespace md
     {
 namespace kernel
     {
-template hipError_t
+template cudaError_t
 gpu_compute_active_force_set_constraints<MANIFOLD_CLASS>(const unsigned int group_size,
                                                          unsigned int* d_index_array,
                                                          const Scalar4* d_pos,
@@ -26,7 +26,7 @@ gpu_compute_active_force_set_constraints<MANIFOLD_CLASS>(const unsigned int grou
                                                          MANIFOLD_CLASS manifold,
                                                          unsigned int block_size);
 
-template hipError_t gpu_compute_active_force_constraint_rotational_diffusion<MANIFOLD_CLASS>(
+template cudaError_t gpu_compute_active_force_constraint_rotational_diffusion<MANIFOLD_CLASS>(
     const unsigned int group_size,
     unsigned int* d_tag,
     unsigned int* d_index_array,

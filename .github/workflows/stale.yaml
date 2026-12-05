@@ -8,4 +8,4 @@ on:
 
 jobs:
   stale:
-    uses: glotzerlab/workflows/.github/workflows/stale.yaml@894d9678188a02b06560fdeb2b9ba98d016cd371 # 0.10.0
+    uses: glotzerlab/workflows/.github/workflows/stale.yaml@00c67cb577c36bdc2570845fc62d1a30e3383012 # 0.14.0

@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #ifndef MPCD_REDUCTION_OPERATORS_H_
@@ -12,11 +12,11 @@
  *        mpcd::CellCommunicator
  */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #define HOSTDEVICE __host__ __device__
 #else
 #define HOSTDEVICE
-#endif // __HIPCC__
+#endif // __NVCC__
 
 namespace hoomd
     {

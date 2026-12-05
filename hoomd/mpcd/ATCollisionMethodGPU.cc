@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*!
@@ -114,12 +114,12 @@ void mpcd::ATCollisionMethodGPU::applyVelocities()
     unsigned int N_tot = N_mpcd;
 
     // cell data
-    ArrayHandle<double4> d_cell_vel(m_thermo->getCellVelocities(),
-                                    access_location::device,
-                                    access_mode::read);
-    ArrayHandle<double4> d_rand_vel(m_rand_thermo->getCellVelocities(),
-                                    access_location::device,
-                                    access_mode::read);
+    ArrayHandle<RequiredDouble4> d_cell_vel(m_thermo->getCellVelocities(),
+                                            access_location::device,
+                                            access_mode::read);
+    ArrayHandle<RequiredDouble4> d_rand_vel(m_rand_thermo->getCellVelocities(),
+                                            access_location::device,
+                                            access_mode::read);
 
     if (m_embed_group)
         {

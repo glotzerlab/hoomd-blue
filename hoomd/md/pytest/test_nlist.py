@@ -1,4 +1,4 @@
-# Copyright (c) 2009-2025 The Regents of the University of Michigan.
+# Copyright (c) 2009-2026 The Regents of the University of Michigan.
 # Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 import copy as cp
@@ -79,8 +79,9 @@ def test_common_params(nlist_params):
                 "1-3",
                 "constraint",
                 "meshbond",
+                "meshbond_dynamic",
             ],
-            np.random.randint(9),
+            np.random.randint(10),
         ),
         "rebuild_check_delay": np.random.randint(8),
         "check_dist": False,

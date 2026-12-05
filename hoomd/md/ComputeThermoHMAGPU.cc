@@ -1,4 +1,4 @@
-// Copyright (c) 2009-2025 The Regents of the University of Michigan.
+// Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 /*! \file ComputeThermoHMAGPU.cc
@@ -70,7 +70,7 @@ void ComputeThermoHMAGPU::computeProperties()
         // reset to zero
         ArrayHandle<Scalar3> d_scratch(m_scratch, access_location::device, access_mode::overwrite);
 
-        hipMemset(d_scratch.data, 0, sizeof(Scalar3) * m_scratch.size());
+        cudaMemset(d_scratch.data, 0, sizeof(Scalar3) * m_scratch.size());
         }
 
     // access the particle data
