@@ -115,6 +115,9 @@ class PYBIND11_EXPORT HelfrichMeshForceCompute : public MeshForceCompute
     GPUArray<Scalar4> m_sigma_comm;       //!< Buffer holding (sigma_dash, sigma) for communication
 #endif
 
+    //! Helper function for cosine and inv_sine
+    Scalar2 CosInvSinAngle(const Scalar3& u, const Scalar3& v);
+
     //! Actually compute the forces
     void computeForces(uint64_t timestep) override;
 

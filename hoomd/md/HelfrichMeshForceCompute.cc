@@ -261,6 +261,24 @@ void HelfrichMeshForceCompute::communicateSigma()
 #endif
     }
 
+Scalar2 HelfrichMeshForceCompute::CosInvSinAngle(const Scalar3& u, const Scalar3& v)
+    {
+    Scalar2 CosInvSin = make_scalar2(0, 0);
+
+    CosInvSin.x = u.x * v.x + u.y * v.y + u.z * v.z;
+    if (CosInvSin.x > 1.0)
+        CosInvSin.x = 1.0;
+    if (CosInvSin.x < -1.0)
+        CosInvSin.x = -1.0;
+
+    CosInvSin.y = fast::sqrt(1.0 - CosInvSin.x * CosInvSin.x);
+    if (CosInvSin.y < SMALL)
+        CosInvSin.y = SMALL;
+    CosInvSin.y = 1.0 / CosInvSin.y;
+
+    return CosInvSin;
+    }
+
 /*! Actually perform the force computation
     \param timestep Current time step
  */
@@ -393,74 +411,15 @@ void HelfrichMeshForceCompute::computeForces(uint64_t timestep)
         nbc = dbc / rbc;
         nbd = dbd / rbd;
 
-        Scalar c_accb = nac.x * nbc.x + nac.y * nbc.y + nac.z * nbc.z;
-        if (c_accb > 1.0)
-            c_accb = 1.0;
-        if (c_accb < -1.0)
-            c_accb = -1.0;
+        Scalar2 cinvs_accb = CosInvSinAngle(nac, nbc);
+        Scalar2 cinvs_addb = CosInvSinAngle(nad, nbd);
+        Scalar2 cinvs_abbc = CosInvSinAngle(-nab, nbc);
+        Scalar2 cinvs_abbd = CosInvSinAngle(-nab, nbd);
+        Scalar2 cinvs_baac = CosInvSinAngle(nab, nac);
+        Scalar2 cinvs_baad = CosInvSinAngle(nab, nad);
 
-        Scalar c_addb = nad.x * nbd.x + nad.y * nbd.y + nad.z * nbd.z;
-        if (c_addb > 1.0)
-            c_addb = 1.0;
-        if (c_addb < -1.0)
-            c_addb = -1.0;
-
-        Scalar c_abbc = -nab.x * nbc.x - nab.y * nbc.y - nab.z * nbc.z;
-        if (c_abbc > 1.0)
-            c_abbc = 1.0;
-        if (c_abbc < -1.0)
-            c_abbc = -1.0;
-
-        Scalar c_abbd = -nab.x * nbd.x - nab.y * nbd.y - nab.z * nbd.z;
-        if (c_abbd > 1.0)
-            c_abbd = 1.0;
-        if (c_abbd < -1.0)
-            c_abbd = -1.0;
-
-        Scalar c_baac = nab.x * nac.x + nab.y * nac.y + nab.z * nac.z;
-        if (c_baac > 1.0)
-            c_baac = 1.0;
-        if (c_baac < -1.0)
-            c_baac = -1.0;
-
-        Scalar c_baad = nab.x * nad.x + nab.y * nad.y + nab.z * nad.z;
-        if (c_baad > 1.0)
-            c_baad = 1.0;
-        if (c_baad < -1.0)
-            c_baad = -1.0;
-
-        Scalar inv_s_accb = fast::sqrt(1.0 - c_accb * c_accb);
-        if (inv_s_accb < SMALL)
-            inv_s_accb = SMALL;
-        inv_s_accb = 1.0 / inv_s_accb;
-
-        Scalar inv_s_addb = fast::sqrt(1.0 - c_addb * c_addb);
-        if (inv_s_addb < SMALL)
-            inv_s_addb = SMALL;
-        inv_s_addb = 1.0 / inv_s_addb;
-
-        Scalar inv_s_abbc = fast::sqrt(1.0 - c_abbc * c_abbc);
-        if (inv_s_abbc < SMALL)
-            inv_s_abbc = SMALL;
-        inv_s_abbc = 1.0 / inv_s_abbc;
-
-        Scalar inv_s_abbd = fast::sqrt(1.0 - c_abbd * c_abbd);
-        if (inv_s_abbd < SMALL)
-            inv_s_abbd = SMALL;
-        inv_s_abbd = 1.0 / inv_s_abbd;
-
-        Scalar inv_s_baac = fast::sqrt(1.0 - c_baac * c_baac);
-        if (inv_s_baac < SMALL)
-            inv_s_baac = SMALL;
-        inv_s_baac = 1.0 / inv_s_baac;
-
-        Scalar inv_s_baad = fast::sqrt(1.0 - c_baad * c_baad);
-        if (inv_s_baad < SMALL)
-            inv_s_baad = SMALL;
-        inv_s_baad = 1.0 / inv_s_baad;
-
-        Scalar cot_accb = c_accb * inv_s_accb;
-        Scalar cot_addb = c_addb * inv_s_addb;
+        Scalar cot_accb = cinvs_accb.x * cinvs_accb.y;
+        Scalar cot_addb = cinvs_addb.x * cinvs_addb.y;
 
         Scalar sigma_hat_ab = (cot_accb + cot_addb) / 2;
 
@@ -475,16 +434,16 @@ void HelfrichMeshForceCompute::computeForces(uint64_t timestep)
         Scalar sigma_d = h_sigma.data[idx_d]; // precomputed
                                               //
         Scalar3 dc_abbc, dc_abbd, dc_baac, dc_baad;
-        dc_abbc = -nbc / rab - c_abbc / rab * nab;
-        dc_abbd = -nbd / rab - c_abbd / rab * nab;
-        dc_baac = nac / rab - c_baac / rab * nab;
-        dc_baad = nad / rab - c_baad / rab * nab;
+        dc_abbc = -nbc / rab - cinvs_abbc.x / rab * nab;
+        dc_abbd = -nbd / rab - cinvs_abbd.x / rab * nab;
+        dc_baac = nac / rab - cinvs_baac.x / rab * nab;
+        dc_baad = nad / rab - cinvs_baad.x / rab * nab;
 
         Scalar3 dsigma_hat_ac, dsigma_hat_ad, dsigma_hat_bc, dsigma_hat_bd;
-        dsigma_hat_ac = inv_s_abbc * inv_s_abbc * inv_s_abbc * dc_abbc / 2;
-        dsigma_hat_ad = inv_s_abbd * inv_s_abbd * inv_s_abbd * dc_abbd / 2;
-        dsigma_hat_bc = inv_s_baac * inv_s_baac * inv_s_baac * dc_baac / 2;
-        dsigma_hat_bd = inv_s_baad * inv_s_baad * inv_s_baad * dc_baad / 2;
+        dsigma_hat_ac = cinvs_abbc.y * cinvs_abbc.y * cinvs_abbc.y * dc_abbc / 2;
+        dsigma_hat_ad = cinvs_abbd.y * cinvs_abbd.y * cinvs_abbd.y * dc_abbd / 2;
+        dsigma_hat_bc = cinvs_baac.y * cinvs_baac.y * cinvs_baac.y * dc_baac / 2;
+        dsigma_hat_bd = cinvs_baad.y * cinvs_baad.y * cinvs_baad.y * dc_baad / 2;
 
         Scalar3 dsigma_a, dsigma_b, dsigma_c, dsigma_d;
         dsigma_a = (dsigma_hat_ac * rsqac + dsigma_hat_ad * rsqad + 2 * sigma_hat_ab * dab) / 4;
@@ -727,30 +686,11 @@ void HelfrichMeshForceCompute::precomputeParameter()
             normal_abcd.z = 0.5 * (nac.x * nab.y - nac.y * nab.x + nab.x * nad.y - nab.y * nad.x);
             }
 
-        Scalar c_accb = nac.x * nbc.x + nac.y * nbc.y + nac.z * nbc.z;
-        if (c_accb > 1.0)
-            c_accb = 1.0;
-        if (c_accb < -1.0)
-            c_accb = -1.0;
+        Scalar2 cinvs_accb = CosInvSinAngle(nac, nbc);
+        Scalar2 cinvs_addb = CosInvSinAngle(nad, nbd);
 
-        Scalar c_addb = nad.x * nbd.x + nad.y * nbd.y + nad.z * nbd.z;
-        if (c_addb > 1.0)
-            c_addb = 1.0;
-        if (c_addb < -1.0)
-            c_addb = -1.0;
-
-        Scalar inv_s_accb = fast::sqrt(1.0 - c_accb * c_accb);
-        if (inv_s_accb < SMALL)
-            inv_s_accb = SMALL;
-        inv_s_accb = 1.0 / inv_s_accb;
-
-        Scalar inv_s_addb = fast::sqrt(1.0 - c_addb * c_addb);
-        if (inv_s_addb < SMALL)
-            inv_s_addb = SMALL;
-        inv_s_addb = 1.0 / inv_s_addb;
-
-        Scalar cot_accb = c_accb * inv_s_accb;
-        Scalar cot_addb = c_addb * inv_s_addb;
+        Scalar cot_accb = cinvs_accb.x * cinvs_accb.y;
+        Scalar cot_addb = cinvs_addb.x * cinvs_addb.y;
 
         Scalar sigma_hat_ab = (cot_accb + cot_addb) / 2;
 
@@ -900,151 +840,32 @@ Scalar HelfrichMeshForceCompute::energyDiff(unsigned int idx_a,
     normal_cda.y = nac.z * ncd.x - nac.x * ncd.z;
     normal_cda.z = nac.x * ncd.y - nac.y * ncd.x;
 
-    Scalar c_accb = nac.x * nbc.x + nac.y * nbc.y + nac.z * nbc.z;
-    if (c_accb > 1.0)
-        c_accb = 1.0;
-    if (c_accb < -1.0)
-        c_accb = -1.0;
+    Scalar2 cinvs_accb = CosInvSinAngle(nac, nbc);
+    Scalar2 cinvs_addb = CosInvSinAngle(nad, nbd);
+    Scalar2 cinvs_abbc = CosInvSinAngle(-nab, nbc);
+    Scalar2 cinvs_abbd = CosInvSinAngle(-nab, nbd);
+    Scalar2 cinvs_baac = CosInvSinAngle(nab, nac);
+    Scalar2 cinvs_baad = CosInvSinAngle(nab, nad);
+    Scalar2 cinvs_caad = CosInvSinAngle(nac, nad);
+    Scalar2 cinvs_cbbd = CosInvSinAngle(nbc, nbd);
+    Scalar2 cinvs_accd = CosInvSinAngle(-nac, ncd);
+    Scalar2 cinvs_addc = CosInvSinAngle(nad, ncd);
+    Scalar2 cinvs_bccd = CosInvSinAngle(-nbc, ncd);
+    Scalar2 cinvs_bddc = CosInvSinAngle(nbd, ncd);
 
-    Scalar inv_s_accb = fast::sqrt(1.0 - c_accb * c_accb);
-    if (inv_s_accb < SMALL)
-        inv_s_accb = SMALL;
-    inv_s_accb = 1.0 / inv_s_accb;
+    Scalar cot_accb = cinvs_accb.x * cinvs_accb.y;
+    Scalar cot_addb = cinvs_addb.x * cinvs_addb.y;
+    Scalar cot_baac = cinvs_baac.x * cinvs_baac.y;
+    Scalar cot_baad = cinvs_baad.x * cinvs_baad.y;
+    Scalar cot_abbc = cinvs_abbc.x * cinvs_abbc.y;
+    Scalar cot_abbd = cinvs_abbd.x * cinvs_abbd.y;
 
-    Scalar c_addb = nad.x * nbd.x + nad.y * nbd.y + nad.z * nbd.z;
-    if (c_addb > 1.0)
-        c_addb = 1.0;
-    if (c_addb < -1.0)
-        c_addb = -1.0;
-
-    Scalar inv_s_addb = fast::sqrt(1.0 - c_addb * c_addb);
-    if (inv_s_addb < SMALL)
-        inv_s_addb = SMALL;
-    inv_s_addb = 1.0 / inv_s_addb;
-
-    Scalar c_abbc = -(nab.x * nbc.x + nab.y * nbc.y + nab.z * nbc.z);
-    if (c_abbc > 1.0)
-        c_abbc = 1.0;
-    if (c_abbc < -1.0)
-        c_abbc = -1.0;
-
-    Scalar inv_s_abbc = fast::sqrt(1.0 - c_abbc * c_abbc);
-    if (inv_s_abbc < SMALL)
-        inv_s_abbc = SMALL;
-    inv_s_abbc = 1.0 / inv_s_abbc;
-
-    Scalar c_abbd = -(nab.x * nbd.x + nab.y * nbd.y + nab.z * nbd.z);
-    if (c_abbd > 1.0)
-        c_abbd = 1.0;
-    if (c_abbd < -1.0)
-        c_abbd = -1.0;
-
-    Scalar inv_s_abbd = fast::sqrt(1.0 - c_abbd * c_abbd);
-    if (inv_s_abbd < SMALL)
-        inv_s_abbd = SMALL;
-    inv_s_abbd = 1.0 / inv_s_abbd;
-
-    Scalar c_baac = nab.x * nac.x + nab.y * nac.y + nab.z * nac.z;
-    if (c_baac > 1.0)
-        c_baac = 1.0;
-    if (c_baac < -1.0)
-        c_baac = -1.0;
-
-    Scalar inv_s_baac = fast::sqrt(1.0 - c_baac * c_baac);
-    if (inv_s_baac < SMALL)
-        inv_s_baac = SMALL;
-    inv_s_baac = 1.0 / inv_s_baac;
-
-    Scalar c_baad = nab.x * nad.x + nab.y * nad.y + nab.z * nad.z;
-    if (c_baad > 1.0)
-        c_baad = 1.0;
-    if (c_baad < -1.0)
-        c_baad = -1.0;
-
-    Scalar inv_s_baad = fast::sqrt(1.0 - c_baad * c_baad);
-    if (inv_s_baad < SMALL)
-        inv_s_baad = SMALL;
-    inv_s_baad = 1.0 / inv_s_baad;
-
-    Scalar c_caad = nac.x * nad.x + nac.y * nad.y + nac.z * nad.z;
-    if (c_caad > 1.0)
-        c_caad = 1.0;
-    if (c_caad < -1.0)
-        c_caad = -1.0;
-
-    Scalar inv_s_caad = fast::sqrt(1.0 - c_caad * c_caad);
-    if (inv_s_caad < SMALL)
-        inv_s_caad = SMALL;
-    inv_s_caad = 1.0 / inv_s_caad;
-
-    Scalar c_cbbd = nbc.x * nbd.x + nbc.y * nbd.y + nbc.z * nbd.z;
-    if (c_cbbd > 1.0)
-        c_cbbd = 1.0;
-    if (c_cbbd < -1.0)
-        c_cbbd = -1.0;
-
-    Scalar inv_s_cbbd = fast::sqrt(1.0 - c_cbbd * c_cbbd);
-    if (inv_s_cbbd < SMALL)
-        inv_s_cbbd = SMALL;
-    inv_s_cbbd = 1.0 / inv_s_cbbd;
-
-    Scalar c_accd = -(nac.x * ncd.x + nac.y * ncd.y + nac.z * ncd.z);
-    if (c_accd > 1.0)
-        c_accd = 1.0;
-    if (c_accd < -1.0)
-        c_accd = -1.0;
-
-    Scalar inv_s_accd = fast::sqrt(1.0 - c_accd * c_accd);
-    if (inv_s_accd < SMALL)
-        inv_s_accd = SMALL;
-    inv_s_accd = 1.0 / inv_s_accd;
-
-    Scalar c_addc = nad.x * ncd.x + nad.y * ncd.y + nad.z * ncd.z;
-    if (c_addc > 1.0)
-        c_addc = 1.0;
-    if (c_addc < -1.0)
-        c_addc = -1.0;
-
-    Scalar inv_s_addc = fast::sqrt(1.0 - c_addc * c_addc);
-    if (inv_s_addc < SMALL)
-        inv_s_addc = SMALL;
-    inv_s_addc = 1.0 / inv_s_addc;
-
-    Scalar c_bccd = -(nbc.x * ncd.x + nbc.y * ncd.y + nbc.z * ncd.z);
-    if (c_bccd > 1.0)
-        c_bccd = 1.0;
-    if (c_bccd < -1.0)
-        c_bccd = -1.0;
-
-    Scalar inv_s_bccd = fast::sqrt(1.0 - c_bccd * c_bccd);
-    if (inv_s_bccd < SMALL)
-        inv_s_bccd = SMALL;
-    inv_s_bccd = 1.0 / inv_s_bccd;
-
-    Scalar c_bddc = nbd.x * ncd.x + nbd.y * ncd.y + nbd.z * ncd.z;
-    if (c_bddc > 1.0)
-        c_bddc = 1.0;
-    if (c_bddc < -1.0)
-        c_bddc = -1.0;
-
-    Scalar inv_s_bddc = fast::sqrt(1.0 - c_bddc * c_bddc);
-    if (inv_s_bddc < SMALL)
-        inv_s_bddc = SMALL;
-    inv_s_bddc = 1.0 / inv_s_bddc;
-
-    Scalar cot_accb = c_accb * inv_s_accb;
-    Scalar cot_addb = c_addb * inv_s_addb;
-    Scalar cot_baac = c_baac * inv_s_baac;
-    Scalar cot_baad = c_baad * inv_s_baad;
-    Scalar cot_abbc = c_abbc * inv_s_abbc;
-    Scalar cot_abbd = c_abbd * inv_s_abbd;
-
-    Scalar cot_caad = c_caad * inv_s_caad;
-    Scalar cot_cbbd = c_cbbd * inv_s_cbbd;
-    Scalar cot_accd = c_accd * inv_s_accd;
-    Scalar cot_addc = c_addc * inv_s_addc;
-    Scalar cot_bccd = c_bccd * inv_s_bccd;
-    Scalar cot_bddc = c_bddc * inv_s_bddc;
+    Scalar cot_caad = cinvs_caad.x * cinvs_caad.y;
+    Scalar cot_cbbd = cinvs_cbbd.x * cinvs_cbbd.y;
+    Scalar cot_accd = cinvs_accd.x * cinvs_accd.y;
+    Scalar cot_addc = cinvs_addc.x * cinvs_addc.y;
+    Scalar cot_bccd = cinvs_bccd.x * cinvs_bccd.y;
+    Scalar cot_bddc = cinvs_bddc.x * cinvs_bddc.y;
 
     Scalar sigma_hat_ab = -(cot_accb + cot_addb) * 0.5;
     Scalar sigma_hat_cd = (cot_caad + cot_cbbd) * 0.5;
