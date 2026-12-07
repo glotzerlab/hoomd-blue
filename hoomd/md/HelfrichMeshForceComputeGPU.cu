@@ -410,10 +410,10 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
         Scalar K_d = params_d.k;
 
         Scalar3 dc_abbc, dc_abbd, dc_baac, dc_baad;
-        dc_abbc = -nbc / rab - c_abbc / rab * nab;
-        dc_abbd = -nbd / rab - c_abbd / rab * nab;
-        dc_baac = nac / rab - c_baac / rab * nab;
-        dc_baad = nad / rab - c_baad / rab * nab;
+        dc_abbc = -nbc / rab - cinvs_abbc.x / rab * nab;
+        dc_abbd = -nbd / rab - cinvs_abbd.x / rab * nab;
+        dc_baac = nac / rab - cinvs_baac.x / rab * nab;
+        dc_baad = nad / rab - cinvs_baad.x / rab * nab;
 
         Scalar3 dsigma_hat_ac, dsigma_hat_ad, dsigma_hat_bc, dsigma_hat_bd;
         dsigma_hat_ac = cinvs_abbc.y * cinvs_abbc.y * cinvs_abbc.y * dc_abbc / 2;
