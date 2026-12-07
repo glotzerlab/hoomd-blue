@@ -302,11 +302,11 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
     Scalar3 sigma_dash_a = d_sigma_dash[idx]; // precomputed
     Scalar sigma_a = d_sigma[idx];            // precomputed
 
-    if(sigma_a == 0)
-	{
-    	d_force[idx] = force;
+    if (sigma_a == 0)
+        {
+        d_force[idx] = force;
         return;
-	}
+        }
 
     Scalar inv_sigma_a = 1.0 / sigma_a;
     Scalar sigma_dash_a2 = dot(sigma_dash_a, sigma_dash_a);

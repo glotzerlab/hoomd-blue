@@ -145,16 +145,16 @@ pybind11::object HelfrichMeshForceCompute::getCurvaturesPython()
 
         Scalar sigma = h_sigma.data[idx];
 
-	if(sigma == 0)
-		{
-		local_curvature.push_back(0);
-		}
-	else
-		{
-		Scalar sigma_dash2 = dot(sigma_dash, sigma_dash);
-		Scalar factor = h_normal.data[idx].w;
-		local_curvature.push_back(factor * sqrt(sigma_dash2) / (2 * sigma));
-		}
+        if (sigma == 0)
+            {
+            local_curvature.push_back(0);
+            }
+        else
+            {
+            Scalar sigma_dash2 = dot(sigma_dash, sigma_dash);
+            Scalar factor = h_normal.data[idx].w;
+            local_curvature.push_back(factor * sqrt(sigma_dash2) / (2 * sigma));
+            }
         }
 
     if (m_sysdef->isDomainDecomposed())
