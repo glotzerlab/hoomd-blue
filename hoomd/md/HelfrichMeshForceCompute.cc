@@ -9,9 +9,6 @@
 
 using namespace std;
 
-// SMALL a relatively small number
-#define SMALL Scalar(0.001)
-
 /*! \file HelfrichMeshForceCompute.cc
     \brief Contains code for the HelfrichMeshForceCompute class
 */
@@ -259,24 +256,6 @@ void HelfrichMeshForceCompute::communicateSigma()
             }
         }
 #endif
-    }
-
-Scalar2 HelfrichMeshForceCompute::CosInvSinAngle(const Scalar3& u, const Scalar3& v)
-    {
-    Scalar2 CosInvSin = make_scalar2(0, 0);
-
-    CosInvSin.x = u.x * v.x + u.y * v.y + u.z * v.z;
-    if (CosInvSin.x > 1.0)
-        CosInvSin.x = 1.0;
-    if (CosInvSin.x < -1.0)
-        CosInvSin.x = -1.0;
-
-    CosInvSin.y = fast::sqrt(1.0 - CosInvSin.x * CosInvSin.x);
-    if (CosInvSin.y < SMALL)
-        CosInvSin.y = SMALL;
-    CosInvSin.y = 1.0 / CosInvSin.y;
-
-    return CosInvSin;
     }
 
 /*! Actually perform the force computation

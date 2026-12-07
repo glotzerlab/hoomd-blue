@@ -140,32 +140,11 @@ __global__ void gpu_compute_helfrich_sigma_kernel(Scalar* d_sigma,
             normal += normal_abcd;
             }
 
-        Scalar c_accb = nac.x * nbc.x + nac.y * nbc.y + nac.z * nbc.z;
+        Scalar2 cinvs_accb = CosInvSinAngle(nac, nbc);
+        Scalar2 cinvs_addb = CosInvSinAngle(nad, nbd);
 
-        if (c_accb > 1.0)
-            c_accb = 1.0;
-        if (c_accb < -1.0)
-            c_accb = -1.0;
-
-        Scalar c_addb = nad.x * nbd.x + nad.y * nbd.y + nad.z * nbd.z;
-
-        if (c_addb > 1.0)
-            c_addb = 1.0;
-        if (c_addb < -1.0)
-            c_addb = -1.0;
-
-        Scalar inv_s_accb = sqrt(1.0 - c_accb * c_accb);
-        if (inv_s_accb < SMALL)
-            inv_s_accb = SMALL;
-        inv_s_accb = 1.0 / inv_s_accb;
-
-        Scalar inv_s_addb = sqrt(1.0 - c_addb * c_addb);
-        if (inv_s_addb < SMALL)
-            inv_s_addb = SMALL;
-        inv_s_addb = 1.0 / inv_s_addb;
-
-        Scalar cot_accb = c_accb * inv_s_accb;
-        Scalar cot_addb = c_addb * inv_s_addb;
+        Scalar cot_accb = cinvs_accb.x * cinvs_accb.y;
+        Scalar cot_addb = cinvs_addb.x * cinvs_addb.y;
 
         Scalar sigma_hat_ab = (cot_accb + cot_addb) / 2;
 
@@ -397,80 +376,15 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
         nbc = dbc / rbc;
         nbd = dbd / rbd;
 
-        Scalar c_accb = nac.x * nbc.x + nac.y * nbc.y + nac.z * nbc.z;
+        Scalar2 cinvs_accb = CosInvSinAngle(nac, nbc);
+        Scalar2 cinvs_addb = CosInvSinAngle(nad, nbd);
+        Scalar2 cinvs_abbc = CosInvSinAngle(-nab, nbc);
+        Scalar2 cinvs_abbd = CosInvSinAngle(-nab, nbd);
+        Scalar2 cinvs_baac = CosInvSinAngle(nab, nac);
+        Scalar2 cinvs_baad = CosInvSinAngle(nab, nad);
 
-        if (c_accb > 1.0)
-            c_accb = 1.0;
-        if (c_accb < -1.0)
-            c_accb = -1.0;
-
-        Scalar inv_s_accb = sqrt(1.0 - c_accb * c_accb);
-        if (inv_s_accb < SMALL)
-            inv_s_accb = SMALL;
-        inv_s_accb = 1.0 / inv_s_accb;
-
-        Scalar c_addb = nad.x * nbd.x + nad.y * nbd.y + nad.z * nbd.z;
-
-        if (c_addb > 1.0)
-            c_addb = 1.0;
-        if (c_addb < -1.0)
-            c_addb = -1.0;
-
-        Scalar inv_s_addb = sqrt(1.0 - c_addb * c_addb);
-        if (inv_s_addb < SMALL)
-            inv_s_addb = SMALL;
-        inv_s_addb = 1.0 / inv_s_addb;
-
-        Scalar c_abbc = -nab.x * nbc.x - nab.y * nbc.y - nab.z * nbc.z;
-
-        if (c_abbc > 1.0)
-            c_abbc = 1.0;
-        if (c_abbc < -1.0)
-            c_abbc = -1.0;
-
-        Scalar inv_s_abbc = sqrt(1.0 - c_abbc * c_abbc);
-        if (inv_s_abbc < SMALL)
-            inv_s_abbc = SMALL;
-        inv_s_abbc = 1.0 / inv_s_abbc;
-
-        Scalar c_abbd = -nab.x * nbd.x - nab.y * nbd.y - nab.z * nbd.z;
-
-        if (c_abbd > 1.0)
-            c_abbd = 1.0;
-        if (c_abbd < -1.0)
-            c_abbd = -1.0;
-
-        Scalar inv_s_abbd = sqrt(1.0 - c_abbd * c_abbd);
-        if (inv_s_abbd < SMALL)
-            inv_s_abbd = SMALL;
-        inv_s_abbd = 1.0 / inv_s_abbd;
-
-        Scalar c_baac = nab.x * nac.x + nab.y * nac.y + nab.z * nac.z;
-
-        if (c_baac > 1.0)
-            c_baac = 1.0;
-        if (c_baac < -1.0)
-            c_baac = -1.0;
-
-        Scalar inv_s_baac = sqrt(1.0 - c_baac * c_baac);
-        if (inv_s_baac < SMALL)
-            inv_s_baac = SMALL;
-        inv_s_baac = 1.0 / inv_s_baac;
-
-        Scalar c_baad = nab.x * nad.x + nab.y * nad.y + nab.z * nad.z;
-
-        if (c_baad > 1.0)
-            c_baad = 1.0;
-        if (c_baad < -1.0)
-            c_baad = -1.0;
-
-        Scalar inv_s_baad = sqrt(1.0 - c_baad * c_baad);
-        if (inv_s_baad < SMALL)
-            inv_s_baad = SMALL;
-        inv_s_baad = 1.0 / inv_s_baad;
-
-        Scalar cot_accb = c_accb * inv_s_accb;
-        Scalar cot_addb = c_addb * inv_s_addb;
+        Scalar cot_accb = cinvs_accb.x * cinvs_accb.y;
+        Scalar cot_addb = cinvs_addb.x * cinvs_addb.y;
 
         Scalar sigma_hat_ab = (cot_accb + cot_addb) / 2;
 
@@ -502,10 +416,10 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
         dc_baad = nad / rab - c_baad / rab * nab;
 
         Scalar3 dsigma_hat_ac, dsigma_hat_ad, dsigma_hat_bc, dsigma_hat_bd;
-        dsigma_hat_ac = inv_s_abbc * inv_s_abbc * inv_s_abbc * dc_abbc / 2;
-        dsigma_hat_ad = inv_s_abbd * inv_s_abbd * inv_s_abbd * dc_abbd / 2;
-        dsigma_hat_bc = inv_s_baac * inv_s_baac * inv_s_baac * dc_baac / 2;
-        dsigma_hat_bd = inv_s_baad * inv_s_baad * inv_s_baad * dc_baad / 2;
+        dsigma_hat_ac = cinvs_abbc.y * cinvs_abbc.y * cinvs_abbc.y * dc_abbc / 2;
+        dsigma_hat_ad = cinvs_abbd.y * cinvs_abbd.y * cinvs_abbd.y * dc_abbd / 2;
+        dsigma_hat_bc = cinvs_baac.y * cinvs_baac.y * cinvs_baac.y * dc_baac / 2;
+        dsigma_hat_bd = cinvs_baad.y * cinvs_baad.y * cinvs_baad.y * dc_baad / 2;
 
         Scalar3 dsigma_a, dsigma_b, dsigma_c, dsigma_d;
         dsigma_a = (dsigma_hat_ac * rsqac + dsigma_hat_ad * rsqad + 2 * sigma_hat_ab * dab) / 4;
