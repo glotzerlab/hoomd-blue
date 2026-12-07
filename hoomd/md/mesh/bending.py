@@ -114,7 +114,7 @@ class Helfrich(MeshPotential):
         * `Helfrich 1973 <https://doi.org/10.1515/znc-1973-11-1209>`__
 
     Note:
-       `Helfrich` requires a oriented mesh. The sign of the local 
+       `Helfrich` requires a oriented mesh. The sign of the local
        curvature is defined by the orientation of the triangulation.
 
     .. rubric:: Example:
