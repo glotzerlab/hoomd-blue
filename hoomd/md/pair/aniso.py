@@ -388,7 +388,7 @@ class GayBerne(AnisotropicPair):
 
 
 class ALJ(AnisotropicPair):
-    r"""Anistropic LJ force.
+    r"""Anisotropic LJ force.
 
     Args:
         nlist (hoomd.md.nlist.NeighborList): Neighbor list
@@ -564,7 +564,7 @@ class ALJ(AnisotropicPair):
     Example::
 
         nl = hoomd.md.nlist.Cell(buffer=0.4)
-        alj = hoomd.md.pair.aniso.ALJ(nl, r_cut=2.5)
+        alj = hoomd.md.pair.aniso.ALJ(nl, default_r_cut=2.5)
 
         cube_verts = [(-0.5, -0.5, -0.5),
                       (-0.5, -0.5, 0.5),
@@ -605,7 +605,7 @@ class ALJ(AnisotropicPair):
         import coxeter
 
         nl = hoomd.md.nlist.Cell(buffer=0.4)
-        alj = hoomd.md.pair.aniso.ALJ(nl, r_cut=2.5)
+        alj = hoomd.md.pair.aniso.ALJ(nl, default_r_cut=2.5)
 
         cube_verts = [[-0.5, -0.5, -0.5],
                       [-0.5, -0.5, 0.5],
