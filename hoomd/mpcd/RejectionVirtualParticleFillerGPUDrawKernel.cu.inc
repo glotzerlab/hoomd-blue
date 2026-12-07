@@ -26,6 +26,7 @@ namespace gpu
 //! Template instantiation of rejection filler
 template cudaError_t __attribute__((visibility("default")))
 classify_cells<GEOMETRY_CLASS>(const classify_cells_args_t& args, const GEOMETRY_CLASS& geom);
+
 template cudaError_t __attribute__((visibility("default")))
 draw_virtual_particles<GEOMETRY_CLASS>(const draw_virtual_particles_args_t& args,
                                        const GEOMETRY_CLASS& geom);

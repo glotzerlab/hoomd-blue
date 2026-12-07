@@ -135,7 +135,7 @@ class GeometryFiller(VirtualParticleFiller):
     Virtual particles are inserted in cells whose volume is sliced by the
     specified `geometry`. The filling is done in two steps.
 
-    First, the cells are classified. The collision cells can be shifted, so
+    First, the cells are classified. The collision cells can be shifted so
     each cell is tested in the region it can occupy under grid shifting, which
     is the cell extended by the maximum grid shift on both sides along each
     direction. Up to `num_classify_trials` points are drawn uniformly at random
@@ -150,13 +150,13 @@ class GeometryFiller(VirtualParticleFiller):
 
     .. math::
 
-        P(N) = \frac{\lambda^N e^{-\lambda}}{N!}, \qquad
-        \lambda = \rho V_{\rm c}
+        P(N) = \frac{\lambda^N e^{-\lambda}}{N!}
 
-    where :math:`\rho` is the `density` and :math:`V_{\rm c}` is the volume of
-    one collision cell, so :math:`N` has mean :math:`\lambda` and standard
-    deviation :math:`\sqrt{\lambda}`. The particles are placed uniformly at
-    random within the cell, and only the ones that lie in the solid are kept.
+    where :math:`\lambda = \rho V_{\rm c}` is the mean number of particles in
+    a collision cell with volume :math:`V_{\rm c}` for solvent `density`
+    :math:`\rho`. For the Poisson distribution, :math:`\lambda` is also the
+    variance of :math:`N`. The particles are placed uniformly at random within
+    the cell, and only the ones that lie in the solid are kept.
 
     .. rubric:: Example:
 
@@ -179,7 +179,7 @@ class GeometryFiller(VirtualParticleFiller):
             (*read only*).
 
         num_classify_trials (int): Number of trial points drawn per collision cell
-            for classification (*read only*).
+            for classification.
 
             If 0, the number is chosen as the mean number of solvent particles
             in the classification region plus eight standard deviations of the
@@ -187,10 +187,10 @@ class GeometryFiller(VirtualParticleFiller):
 
             .. math::
 
-                N_{\rm t} = \left\lceil \rho V_{\rm s}
-                            + 8 \sqrt{\rho V_{\rm s}} \right\rceil
+                N_{\rm t} = \left\lceil \rho V_{\rm c}
+                            + 8 \sqrt{\rho V_{\rm c}} \right\rceil
 
-            where :math:`\rho` is the `density` and :math:`V_{\rm s}` is the
+            where :math:`\rho` is the `density` and :math:`V_{\rm c}` is the
             volume of the classification region of one cell.
 
     """
@@ -205,15 +205,11 @@ class GeometryFiller(VirtualParticleFiller):
 
         param_dict = ParameterDict(
             geometry=Geometry,
+            num_classify_trials=int,
         )
         param_dict["geometry"] = geometry
+        param_dict["num_classify_trials"] = num_classify_trials
         self._param_dict.update(param_dict)
-        self._num_classify_trials = int(num_classify_trials)
-
-    @property
-    def num_classify_trials(self):
-        """int: Number of trial points drawn per collision cell for classification."""
-        return self._num_classify_trials
 
     def _attach_hook(self):
         sim = self._simulation
@@ -239,8 +235,7 @@ class GeometryFiller(VirtualParticleFiller):
             self.density,
             self.kT,
             self.geometry._cpp_obj,
-            self.num_trials,
-            self.max_per_cell,
+            self.num_classify_trials,
         )
 
         super()._attach_hook()
