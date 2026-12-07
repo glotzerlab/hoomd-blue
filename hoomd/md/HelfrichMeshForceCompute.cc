@@ -81,8 +81,8 @@ void HelfrichMeshForceCompute::setParams(unsigned int type, const helfrich_param
             m_has_spontaneous_curvature = true;
         }
 
-    if (params.k <= 0)
-        m_exec_conf->msg->warning() << "Helfrich: specified K <= 0" << endl;
+    if (params.k < 0)
+        m_exec_conf->msg->warning() << "Helfrich: specified K < 0" << endl;
     }
 
 void HelfrichMeshForceCompute::setParamsPython(std::string type, pybind11::dict params)
@@ -145,10 +145,16 @@ pybind11::object HelfrichMeshForceCompute::getCurvaturesPython()
 
         Scalar sigma = h_sigma.data[idx];
 
-        Scalar sigma_dash2 = dot(sigma_dash, sigma_dash);
-
-        Scalar factor = h_normal.data[idx].w;
-        local_curvature.push_back(factor * sqrt(sigma_dash2) / (2 * sigma));
+	if(sigma == 0)
+		{
+		local_curvature.push_back(0);
+		}
+	else
+		{
+		Scalar sigma_dash2 = dot(sigma_dash, sigma_dash);
+		Scalar factor = h_normal.data[idx].w;
+		local_curvature.push_back(factor * sqrt(sigma_dash2) / (2 * sigma));
+		}
         }
 
     if (m_sysdef->isDomainDecomposed())

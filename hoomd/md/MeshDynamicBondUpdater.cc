@@ -195,7 +195,6 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
         bool have_to_check_surrounding = false;
         for (auto& force : m_forces)
             {
-            // energyDifference += force->energyDiff(idx_a, idx_b, idx_cc, idx_dd, type_id);
             energyDifference += force->energyDiff(idx_a, idx_b, idx_c, idx_d, type_id);
             if (force->checkSurrounding())
                 have_to_check_surrounding = true;
@@ -376,7 +375,6 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
 
             for (auto& force : m_forces)
                 {
-                // force->postcomputeParameter(idx_a, idx_b, idx_cc, idx_dd, type_id);
                 force->postcomputeParameter(idx_a, idx_b, idx_c, idx_d, type_id);
                 }
             m_mesh->getMeshBondData()->groupReorder();

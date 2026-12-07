@@ -295,20 +295,25 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
     Scalar4 postype = __ldg(d_pos + idx);
     Scalar3 pos = make_scalar3(postype.x, postype.y, postype.z);
 
+    Scalar4 force = make_scalar4(Scalar(0.0), Scalar(0.0), Scalar(0.0), Scalar(0.0));
+
     unsigned int type_a = __scalar_as_int(postype.w);
 
     Scalar3 sigma_dash_a = d_sigma_dash[idx]; // precomputed
     Scalar sigma_a = d_sigma[idx];            // precomputed
+
+    if(sigma_a == 0)
+	{
+    	d_force[idx] = force;
+        return;
+	}
+
     Scalar inv_sigma_a = 1.0 / sigma_a;
     Scalar sigma_dash_a2 = dot(sigma_dash_a, sigma_dash_a);
 
     helfrich_param_t params_a = d_params[type_a];
     Scalar K_a = params_a.k;
 
-    Scalar4 force = make_scalar4(Scalar(0.0), Scalar(0.0), Scalar(0.0), Scalar(0.0));
-
-    // without a spontaneous curvature the energy is k / 2 |sigma'|^2 / sigma, which needs neither
-    // the normals nor a square root
     Scalar factor_a = Scalar(1.0);
     Scalar H0_a = Scalar(0.0);
     Scalar Curv_a = Scalar(0.0);
