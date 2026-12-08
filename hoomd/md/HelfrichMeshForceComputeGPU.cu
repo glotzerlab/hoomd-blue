@@ -270,22 +270,21 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
     // load in the length of the list for this thread
     int n_bonds = n_bonds_list[idx];
 
+    Scalar4 force = make_scalar4(Scalar(0.0), Scalar(0.0), Scalar(0.0), Scalar(0.0));
+    if (n_bonds == 0)
+        {
+        d_force[idx] = force;
+        return;
+        }
+
     // read in the position of our particle
     Scalar4 postype = __ldg(d_pos + idx);
     Scalar3 pos = make_scalar3(postype.x, postype.y, postype.z);
-
-    Scalar4 force = make_scalar4(Scalar(0.0), Scalar(0.0), Scalar(0.0), Scalar(0.0));
 
     unsigned int type_a = __scalar_as_int(postype.w);
 
     Scalar3 sigma_dash_a = d_sigma_dash[idx]; // precomputed
     Scalar sigma_a = d_sigma[idx];            // precomputed
-
-    if (sigma_a == 0)
-        {
-        d_force[idx] = force;
-        return;
-        }
 
     Scalar inv_sigma_a = 1.0 / sigma_a;
     Scalar sigma_dash_a2 = dot(sigma_dash_a, sigma_dash_a);

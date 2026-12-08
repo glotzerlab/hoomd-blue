@@ -127,6 +127,8 @@ pybind11::object HelfrichMeshForceCompute::getCurvaturesPython()
         m_force_normals = false;
         }
 
+    m_mesh_data->getMeshBondData()->getGPUTableIndexer();
+
     // sort energies by particle tag
     sortLocalTags();
     std::vector<double> local_curvature;
@@ -135,19 +137,22 @@ pybind11::object HelfrichMeshForceCompute::getCurvaturesPython()
     ArrayHandle<Scalar> h_sigma(m_sigma, access_location::host, access_mode::read);
     ArrayHandle<Scalar3> h_sigma_dash(m_sigma_dash, access_location::host, access_mode::read);
     ArrayHandle<Scalar4> h_normal(m_normal, access_location::host, access_mode::read);
+    ArrayHandle<unsigned int> h_n_meshbond(m_mesh_data->getMeshBondData()->getNGroupsArray(),
+                                           access_location::host,
+                                           access_mode::read);
+
     for (unsigned int i = 0; i < m_pdata->getN(); i++)
         {
         unsigned int idx = h_rtag.data[m_local_tag[i]];
-        Scalar3 sigma_dash = h_sigma_dash.data[idx];
 
-        Scalar sigma = h_sigma.data[idx];
-
-        if (sigma == 0)
+        if (h_n_meshbond.data[idx] == 0)
             {
             local_curvature.push_back(0);
             }
         else
             {
+            Scalar3 sigma_dash = h_sigma_dash.data[idx];
+            Scalar sigma = h_sigma.data[idx];
             Scalar sigma_dash2 = dot(sigma_dash, sigma_dash);
             Scalar factor = h_normal.data[idx].w;
             local_curvature.push_back(factor * sqrt(sigma_dash2) / (2 * sigma));
