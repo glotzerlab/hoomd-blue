@@ -442,6 +442,13 @@ class ALJ(AnisotropicPair):
     potential where the shift is anisotropic and depends on the extent of the
     shape in each direction.
 
+    Note:
+        The central term :math:`U_0` depends only on the center-to-center
+        distance :math:`r`. `ALJ` does not apply the orientation-dependent
+        energy rescaling :math:`\varepsilon_s` from `Ramasubramani, V.  et al.
+        2020`_ (Eq. 6), so :math:`U_0` is isotropic and the particle shape
+        enters only through the contact term :math:`U_c`.
+
     Each term has an independent cutoff at which the energy is set to zero.
     The behavior of these cutoffs is dependent on whether a user requires LJ
     or Weeks-Chandler-Anderson (WCA)-like (repulsive-only) behavior. This

@@ -230,8 +230,9 @@ def test_central_wca_zero_past_cutoff(
         {**SPHERE_PARAMS, "alpha": 0},
     )
     assert alj.energy == 0
+    forces = alj.forces
     if sim.device.communicator.rank == 0:
-        np.testing.assert_array_equal(alj.forces, 0)
+        np.testing.assert_array_equal(forces, 0)
 
 
 def test_central_alpha_parity(simulation_factory, two_particle_snapshot_factory):
