@@ -719,7 +719,7 @@ def test_helfrich_curvatures_with_non_mesh_particles(device, simulation_factory,
 
     sim = simulation_factory(snap)
 
-    triangles = [[3,2,0],[0,2,5],[3,0,5],[2,3,5]]
+    triangles = [[3, 2, 0], [0, 2, 5], [3, 0, 5], [2, 3, 5]]
     mesh = hoomd.mesh.Mesh()
     mesh.types = ["mesh"]
     mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
