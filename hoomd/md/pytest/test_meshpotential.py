@@ -684,3 +684,63 @@ def test_helfrich_curvatures(simulation_factory, tetrahedron_snapshot_factory):
         np.testing.assert_allclose(curvatures, mean_curvature, rtol=1e-5)
     else:
         assert curvatures is None
+
+
+@pytest.mark.parametrize("H0", [0.0, 0.5])
+def test_helfrich_curvatures_with_non_mesh_particles(device, simulation_factory, H0):
+    d = 0.969
+
+    mesh_tags = [0, 2, 3, 5]
+    non_mesh_tags = [1, 4, 6]
+
+    snap = hoomd.Snapshot(device.communicator)
+    if snap.communicator.rank == 0:
+        snap.configuration.box = [5, 5, 5, 0, 0, 0]
+        snap.particles.N = 7
+        snap.particles.types = ["A", "B"]
+
+        tetrahedron = (
+            0.5
+            * d
+            * np.array(
+                [
+                    [1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                    [-1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                    [0.0, 1.0, 1.0 / np.sqrt(2.0)],
+                    [0.0, -1.0, 1.0 / np.sqrt(2.0)],
+                ]
+            )
+        )
+        others = np.array([[1.5, 1.5, 1.5], [-1.5, -1.5, 1.5], [1.5, -1.5, -1.5]])
+        snap.particles.position[mesh_tags] = tetrahedron
+        snap.particles.position[non_mesh_tags] = others
+        snap.particles.typeid[mesh_tags] = 0
+        snap.particles.typeid[non_mesh_tags] = 1
+
+    sim = simulation_factory(snap)
+
+    triangles = [[3,2,0],[0,2,5],[3,0,5],[2,3,5]]
+    mesh = hoomd.mesh.Mesh()
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    helfrich = hoomd.md.mesh.bending.Helfrich(mesh)
+    helfrich.params["A"] = dict(k=1.0, H0=H0)
+    helfrich.params["B"] = dict(k=1.0, H0=H0)
+
+    integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich])
+    integrator.methods.append(
+        hoomd.md.methods.Langevin(kT=1, filter=hoomd.filter.All())
+    )
+    sim.operations.integrator = integrator
+    sim.run(0)
+
+    curvatures = helfrich.curvatures
+
+    if sim.device.communicator.rank == 0:
+        expected = np.zeros(7)
+        expected[mesh_tags] = 4 / (d * np.sqrt(6))
+        assert len(curvatures) == 7
+        np.testing.assert_allclose(curvatures, expected, rtol=1e-5, atol=1e-12)
+    else:
+        assert curvatures is None
