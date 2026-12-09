@@ -39,36 +39,41 @@ import warnings
 
 
 def _check_triangulation(triangles, stacklevel=2):
-    """Warn if the triangles are not consistently oriented or not forming
-    a manifold
+    """Check that the triangles form a manifold and are consistently oriented.
     """
+
     if triangles.size == 0:
         return
 
-    directed_bond = np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
-    directed_bond_label = directed_bond[:, 0] * n + directed_bond[:, 1] 
-    _, dbinv, dbcounts = np.unique(directed_bond_label, return_inverse=True, return_counts=True)
-    same_direction = dbcounts[dbinv] > 1
+    n = triangles.max() + 1
+    directed_bond = np.concatenate(
+        [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]
+    )
 
-    sorted_bond = np.sort(directed_bond, axis=1) 
-    sorted_bond_label = sorted_bond[:, 0] * n + sorted_bond[:, 1] 
-    _, sbinv, sbcounts = np.unique(sorted_bond_label, return_inverse=True, return_counts=True)
-    multi_connected = sbcounts[sbinv] > 2
+    sorted_bond = np.sort(directed_bond, axis=1)
+    sorted_bond_label = sorted_bond[:, 0] * n + sorted_bond[:, 1]
+    _, sbinv, sbcounts = np.unique(
+        sorted_bond_label, return_inverse=True, return_counts=True
+    )
+    if (sbcounts > 2).any():
+        raise ValueError(
+            f"Mesh triangulation has {np.count_nonzero(sbcounts > 2)} "
+            "non-manifold edges (shared by more than two triangles)."
+        )
 
-    if same_direction.any():
-	    warnings.warn(
-		"Mesh triangulation is not consistently oriented:\n"
-		+ "Neighboring trianglesangles must traverse their shared edge in "
-		"opposite directions.",
-		UserWarning,
-		stacklevel=stacklevel,
-	    )
-
-    if multi_connected.any():
-	    warnings.warn(
-            f"Mesh triangulation has non-manifold edges (shared by more than two "
-            "triangles). Orientation is undefined there.",
-            UserWarning, stacklevel=stacklevel)
+    directed_bond_label = directed_bond[:, 0] * n + directed_bond[:, 1]
+    _, dbinv, dbcounts = np.unique(
+        directed_bond_label, return_inverse=True, return_counts=True
+    )
+    if (dbcounts[dbinv] > 1).any():
+        warnings.warn(
+            "Mesh triangulation is not consistently oriented: "
+            "Neighboring triangles must traverse their shared edge in "
+            "opposite directions. Volume conservation potentials and Helfrich "
+            "bending potentials might give wrong results.",
+            UserWarning,
+            stacklevel=stacklevel,
+        )
 
 
 class Mesh(_HOOMDBaseObject):
@@ -153,7 +158,7 @@ class Mesh(_HOOMDBaseObject):
             return None
         if len(triangulation["triangles"]) != len(triangulation["type_ids"]):
             raise ValueError("Number of type_ids do not match number of triangles.")
-        _check_orientation(triangulation["triangles"])
+        _check_triangulation(triangulation["triangles"])
         return triangulation
 
     @log(category="sequence", requires_run=True)
