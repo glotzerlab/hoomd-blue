@@ -39,24 +39,22 @@ binary, or vendored changes rather than dumping them.
 - Undefined behavior.
 
 **Structure**
-- Do the changes follow existing patterns and conventions?
-- Is the implementation appropriate for current requirements and consistent with
-  existing abstractions?
+- Changes should follow existing abstractions, patterns, and conventions.
 
 **Behavior Changes**
 - Are any behavioral changes introduced?
-- Are the changes likely to adversely affect performance?
+- Are the changes likely to affect performance?
 
 **Readability**
-- Is the code and documentation clear?
-- Are variable names overly abbreviated?
-- Do type, trait, variable, and method names match their uses?
-- Are there any typos?
-- Is there any excessive nesting?
+- Is the code clear and understandable?
+- Is the documentation clear and understandable?
+- Class, field, method, and variable names should not be overly abbreviated.
+- Do type, trait, variable, field, and method names match their uses?
+- Are there any typos in the documentation?
+- Documentation should use the appropriate physics terminology.
 
 **Testing**
 - Is the new code tested?
-- Do the tests pass?
 - Do the tests assert the correct behavior?
 - Do the tests check relevant cases?
 
@@ -69,7 +67,7 @@ Take these additional steps for pull request reviews:
   - Mention any breaking changes to the public API.
   - Are the changes unit tested?
 - **Documentation**
-  - Are the changes documented?
+  - All public APIs should be documented.
   - Is the documentation discoverable?
   - Are there Sybil examples for new classes/methods?
   - Is the change noted in `CHANGELOG.rst` with a reference to the pull
@@ -93,9 +91,8 @@ Take these additional steps for pull request reviews:
 > *Evidence*: <minimal reproduction or relevant code path>.
 > *Suggested fix*: <brief direction>.
 
-- Cite the smallest useful line range, preferably within the diff.
+- Cite the smallest useful line range.
 - Distinguish executed reproductions from hypothetical examples.
-- Do not claim tests passed unless they were actually run.
 - Avoid duplicate findings describing the same root cause.
 - If no actionable findings are found, say so and summarize verification limits.
 - Report findings supported by a concrete code path, violated contract, or
@@ -103,13 +100,14 @@ Take these additional steps for pull request reviews:
   assumptions and triggering conditions explicitly. Provide a minimal reproduction
   when practical; otherwise, explain the failure path precisely.
 - Prioritize issues introduced or newly exposed by these changes.
-- Rank each problem (High, Medium, Low, Nitpick). Do not overstate severity.
+- Rank each problem (High, Medium, Low, Nitpick).
   - High: serious correctness, security, data-loss, or availability impact.
   - Medium: meaningful incorrect behavior under realistic conditions.
   - Low: limited-impact defect or concrete maintainability problem.
   - Nitpick: optional style/readability suggestion; report separately and sparingly.
-- Order findings by severity. Put unrelated and pre-existing issues in a separate
-  section.
+- Findings do not need to be reported in a particular order as problems may be
+  added to the list.
+- Clearly label unrelated and pre-existing issues.
 
 ---
 
