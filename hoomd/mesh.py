@@ -38,42 +38,6 @@ import numpy as np
 import warnings
 
 
-def _check_triangulation(triangles, stacklevel=2):
-    """Check that the triangles form a manifold and are consistently oriented.
-    """
-
-    if triangles.size == 0:
-        return
-
-    n = triangles.max() + 1
-    directed_bond = np.concatenate(
-        [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]
-    )
-
-    sorted_bond = np.sort(directed_bond, axis=1)
-    sorted_bond_label = sorted_bond[:, 0] * n + sorted_bond[:, 1]
-    _, sbinv, sbcounts = np.unique(
-        sorted_bond_label, return_inverse=True, return_counts=True
-    )
-    if (sbcounts > 2).any():
-        raise ValueError(
-            f"Mesh triangulation has {np.count_nonzero(sbcounts > 2)} "
-            "non-manifold edges (shared by more than two triangles)."
-        )
-
-    directed_bond_label = directed_bond[:, 0] * n + directed_bond[:, 1]
-    _, dbinv, dbcounts = np.unique(
-        directed_bond_label, return_inverse=True, return_counts=True
-    )
-    if (dbcounts[dbinv] > 1).any():
-        warnings.warn(
-            "Mesh triangulation is not consistently oriented: "
-            "Neighboring triangles must traverse their shared edge in "
-            "opposite directions. Volume conservation potentials and Helfrich "
-            "bending potentials might give wrong results.",
-            UserWarning,
-            stacklevel=stacklevel,
-        )
 
 
 class Mesh(_HOOMDBaseObject):
@@ -120,6 +84,7 @@ class Mesh(_HOOMDBaseObject):
     """
 
     def __init__(self):
+        self._oriented = True
         param_dict = ParameterDict(
             types=[str],
             triangulation=OnlyIf(
@@ -142,7 +107,9 @@ class Mesh(_HOOMDBaseObject):
 
     def _attach_hook(self):
         self._cpp_obj = _hoomd.MeshDefinition(
-            self._simulation.state._cpp_sys_def, len(self._param_dict["types"])
+            self._simulation.state._cpp_sys_def,
+            len(self._param_dict["types"]),
+            self._oriented
         )
 
         self._cpp_obj.setTypes(list(self._param_dict["types"]))
@@ -158,8 +125,42 @@ class Mesh(_HOOMDBaseObject):
             return None
         if len(triangulation["triangles"]) != len(triangulation["type_ids"]):
             raise ValueError("Number of type_ids do not match number of triangles.")
-        _check_triangulation(triangulation["triangles"])
+        self._check_triangulation(triangulation["triangles"])
         return triangulation
+
+    def _check_triangulation(self, triangles, stacklevel=2):
+        oriented = True
+        if triangles.size > 0:
+            n = triangles.max() + 1
+            directed_bond = np.concatenate(
+                [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]
+            )
+
+            sorted_bond = np.sort(directed_bond, axis=1)
+            sorted_bond_label = sorted_bond[:, 0] * n + sorted_bond[:, 1]
+            _, sbcounts = np.unique(sorted_bond_label, return_counts=True)
+            if (sbcounts > 2).any():
+                raise ValueError(
+                    f"Mesh triangulation has {np.count_nonzero(sbcounts > 2)} "
+                    "non-manifold edges (shared by more than two triangles)."
+                )
+
+            directed_bond_label = directed_bond[:, 0] * n + directed_bond[:, 1]
+            _, dbinv, dbcounts = np.unique(
+                directed_bond_label, return_inverse=True, return_counts=True
+            )
+            if (dbcounts[dbinv] > 1).any():
+                oriented = False
+                warnings.warn(
+                    "Mesh triangulation is not consistently oriented: "
+                    "Neighboring triangles must traverse their shared edge in "
+                    "opposite directions. Volume conservation potentials and "
+                    "Helfrich bending potentials might give wrong results.",
+                    UserWarning,
+                    stacklevel=stacklevel,
+                )
+
+        self._oriented = oriented
 
     @log(category="sequence", requires_run=True)
     def type_ids(self):
@@ -192,6 +193,13 @@ class Mesh(_HOOMDBaseObject):
         if self.triangulation is None:
             return 0
         return len(self.triangulation["triangles"])
+
+    @property
+    def is_oriented(self):
+        """(bool): Whether the triangulation is consistently oriented."""
+        if self._attached:
+            return self._cpp_obj.isOriented()
+        return self._oriented
 
     def create_dynamical_bonding_updater(self, trigger, kT, forces=[]):
         r"""Create a dynamical bonding updater for this mesh.
