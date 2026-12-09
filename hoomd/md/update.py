@@ -110,7 +110,7 @@ class ReverseNonequilibriumShearFlow(Updater):
     field that is generated, determine the shear viscosity.
 
     Note:
-        Rigid body constituent particles should not be included in `filter`
+        Rigid body constituent particles should not be included in `filter`.
 
     .. rubric:: Examples:
 
