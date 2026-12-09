@@ -116,6 +116,169 @@ def test_type_shapes(simulation_factory, two_particle_snapshot_factory):
     )
 
 
+def _wca(x, sigma, epsilon=1.0):
+    """Analytic result for WCA, used to compare against logged energies."""
+    if x >= 2 ** (1 / 6) * sigma:
+        return 0.0
+    return 4 * epsilon * ((sigma / x) ** 12 - (sigma / x) ** 6) + epsilon
+
+
+def _two_body_alj(simulation_factory, two_particle_snapshot_factory, r, shape, params):
+    alj = md.pair.aniso.ALJ(md.nlist.Cell(buffer=0.1), default_r_cut=4.0)
+    alj.shape["A"] = shape
+    alj.params[("A", "A")] = {"epsilon": 1.0, **params}
+    sim = simulation_factory(two_particle_snapshot_factory(d=r))
+    sim.operations.integrator = md.Integrator(0.005, forces=[alj])
+    sim.run(0)
+    return sim, alj
+
+
+SPHERE_RADIUS = 0.5
+SPHERE = {"vertices": [], "faces": [], "rounding_radii": SPHERE_RADIUS}
+SPHERE_PARAMS = {
+    "sigma_i": 1.5,
+    "sigma_j": 1.5,
+    "contact_ratio_i": 0.01,
+    "contact_ratio_j": 0.01,
+}
+
+
+def test_central_wca_energy_octahedron_tips(
+    simulation_factory, two_particle_snapshot_factory
+):
+    """The repulsive central term is a WCA potential in r for any shape."""
+    octahedron = [
+        (0.5, 0, 0),
+        (-0.5, 0, 0),
+        (0, 0.5, 0),
+        (0, -0.5, 0),
+        (0, 0, 0.5),
+        (0, 0, -0.5),
+    ]
+    faces = [
+        [5, 3, 1],
+        [0, 3, 5],
+        [1, 3, 4],
+        [4, 3, 0],
+        [5, 2, 0],
+        [1, 2, 5],
+        [0, 2, 4],
+        [4, 2, 1],
+    ]
+    vertex_distance = 0.5
+    sigma = 1.0
+    gap = 0.03
+    r = 2 * vertex_distance + gap
+    _, alj = _two_body_alj(
+        simulation_factory,
+        two_particle_snapshot_factory,
+        r,
+        {"vertices": octahedron, "faces": faces},
+        {
+            "sigma_i": sigma,
+            "sigma_j": sigma,
+            "alpha": 0,
+            "contact_ratio_i": 0.01,
+            "contact_ratio_j": 0.01,
+        },
+    )
+
+    assert _wca(r, sigma) > 0
+    np.testing.assert_allclose(alj.energy, _wca(r, sigma), rtol=1e-6)
+
+
+def test_central_wca_force_is_energy_derivative(
+    simulation_factory, two_particle_snapshot_factory
+):
+    """The repulsive central force is -dU/dr."""
+    r = 1.1
+    h = 1e-6
+    sim, alj = _two_body_alj(
+        simulation_factory,
+        two_particle_snapshot_factory,
+        r,
+        SPHERE,
+        {**SPHERE_PARAMS, "alpha": 0},
+    )
+    force = alj.forces
+    energies = []
+    for r_eval in (r + h, r - h):
+        # Move the particles to separation r_eval along x and recompute.
+        snapshot = sim.state.get_snapshot()
+        if snapshot.communicator.rank == 0:
+            snapshot.particles.position[:, 0] = [-r_eval / 2, r_eval / 2]
+        sim.state.set_snapshot(snapshot)
+        sim.run(0)
+        energies.append(alj.energy)
+
+    if sim.device.communicator.rank == 0:
+        assert energies[0] != energies[1]
+        numerical_force = -(energies[0] - energies[1]) / (2 * h)
+        np.testing.assert_allclose(force[1][0], numerical_force, rtol=1e-5)
+        np.testing.assert_allclose(force[0][0], -numerical_force, rtol=1e-5)
+
+
+def test_central_wca_zero_past_cutoff(
+    simulation_factory, two_particle_snapshot_factory
+):
+    """The repulsive central term vanishes for r >= 2^(1/6) sigma."""
+    sim, alj = _two_body_alj(
+        simulation_factory,
+        two_particle_snapshot_factory,
+        1.75,
+        SPHERE,
+        {**SPHERE_PARAMS, "alpha": 0},
+    )
+    assert alj.energy == 0
+    forces = alj.forces
+    if sim.device.communicator.rank == 0:
+        np.testing.assert_array_equal(forces, 0)
+
+
+def test_central_alpha_parity(simulation_factory, two_particle_snapshot_factory):
+    """Inside the WCA range the full and repulsive central terms differ by epsilon."""
+    r = 1.1
+    results = {}
+    for alpha in (0, 1):
+        sim, alj = _two_body_alj(
+            simulation_factory,
+            two_particle_snapshot_factory,
+            r,
+            SPHERE,
+            {**SPHERE_PARAMS, "alpha": alpha},
+        )
+        results[alpha] = (alj.energy, alj.forces)
+
+    np.testing.assert_allclose(results[0][0] - results[1][0], 1.0, rtol=1e-6)
+    if sim.device.communicator.rank == 0:
+        np.testing.assert_allclose(results[0][1], results[1][1], rtol=1e-6)
+
+
+@pytest.mark.parametrize("alpha", [0, 1])
+def test_central_off(simulation_factory, two_particle_snapshot_factory, alpha):
+    """With central=False only the contact term contributes."""
+    contact_ratio = 0.15
+    gap = 0.1
+    r = 2 * SPHERE_RADIUS + gap
+    _, alj = _two_body_alj(
+        simulation_factory,
+        two_particle_snapshot_factory,
+        r,
+        SPHERE,
+        {
+            **SPHERE_PARAMS,
+            "alpha": alpha,
+            "contact_ratio_i": contact_ratio,
+            "contact_ratio_j": contact_ratio,
+            "central": False,
+        },
+    )
+
+    contact_sigma = contact_ratio * SPHERE_PARAMS["sigma_i"]
+    assert _wca(gap, contact_sigma) > 0
+    np.testing.assert_allclose(alj.energy, _wca(gap, contact_sigma), rtol=1e-6)
+
+
 def test_default_shape_still_allows_setting():
     """Ensure setting the default shape for an ALJ still allows the shape to be
     set for specific types."""

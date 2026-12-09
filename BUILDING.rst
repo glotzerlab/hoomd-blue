@@ -58,7 +58,7 @@ To build the documentation from source (optional):
 
    .. code-block:: bash
 
-       micromamba install sphinx furo nbsphinx ipython
+       micromamba install sphinx sphinx-inline-tabs furo nbsphinx ipython
 
 2. `Build the documentation`_:
 
