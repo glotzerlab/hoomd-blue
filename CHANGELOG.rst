@@ -11,11 +11,13 @@ Next release
 
 * Make Helfrich mesh potential MPI executable (#2392).
 * Added an option to set a local spontaneous curvature to the Helfrich mesh potential (#2398).
+* Add the ``central`` parameter to ``hoomd.md.pair.aniso.ALJ`` to allow omission of the center-center interaction (#2409).
 
 *Changed*
 
 * Convert all GPU kernels from HIP to CUDA (#2350).
 * Helfrich mesh potential is now defined per particle type and takes a local spontaneous curvature (#2398).
+* ``hoomd.md.pair.aniso.ALJ`` no longer rescales the central interaction by orientation when ``alpha`` is even, so the central force is now consistent with the energy (#2409).
 
 *Deprecated*
 
@@ -28,6 +30,8 @@ Next release
 * Prevent out of bounds shared memory access when using ``Langevin`` on the GPU (#2350).
 * Prevent particles from being lost when using ``hoomd.md.deform.LeesEdwardsBoxDeformer`` with MPI domain decomposition (#2399).
 * ``hoomd.md.pair.DPD`` and ``hoomd.md.pair.DPDLJ`` compute the virial from the total pair force (conservative, dissipative, and random) (#2400).
+* Fix incorrect torques in 3D ``hoomd.md.pair.aniso.ALJ`` with ``average_simplices=True`` that caused energy drift (#2409).
+* Correct the ``hoomd.md.pair.aniso.ALJ`` documentation: the contact interaction uses ``epsilon`` and the examples use ``default_r_cut`` (#2409).
 
 7.x
 ---

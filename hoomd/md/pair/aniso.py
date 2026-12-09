@@ -388,7 +388,7 @@ class GayBerne(AnisotropicPair):
 
 
 class ALJ(AnisotropicPair):
-    r"""Anistropic LJ force.
+    r"""Anisotropic LJ force.
 
     Args:
         nlist (hoomd.md.nlist.NeighborList): Neighbor list
@@ -415,17 +415,17 @@ class ALJ(AnisotropicPair):
         \begin{split}
         U_0(r) &= 4 \varepsilon \left[ \left( \frac{\sigma}{r} \right)^{12} -
         \left( \frac{\sigma}{r} \right)^{6} \right] \\
-        U_c(r_c) &= 4 \varepsilon_c(\varepsilon) \left[ \left(
+        U_c(r_c) &= 4 \varepsilon \left[ \left(
         \frac{\sigma_c}{r_c} \right)^{12} - \left( \frac{\sigma_c}{r_c}
         \right)^{6} \right]
         \end{split}
 
-    where :math:`\varepsilon` (`epsilon <params>`) affects strength of both the
-    central and contact interactions, :math:`\varepsilon_c` is an energy
-    coefficient set proportional to :math:`\varepsilon` to preserve the shape,
-    :math:`\sigma` is the interaction distance of the central term computed as
-    the average of :math:`\sigma_i` (`sigma_i <params>`) and :math:`\sigma_j`
-    (`sigma_j <params>`). Lastly, `ALJ` uses the contact ratios :math:`\beta_i`
+    where :math:`\varepsilon` (`epsilon <params>`) sets the strength of both the
+    central and contact interactions and :math:`\sigma` is the interaction
+    distance of the central term computed as the average of :math:`\sigma_i`
+    (`sigma_i <params>`) and :math:`\sigma_j` (`sigma_j <params>`). Set
+    `central <params>` to ``False`` to omit :math:`U_0`. Lastly, `ALJ` uses the
+    contact ratios :math:`\beta_i`
     (`contact_ratio_i <params>`) and :math:`\beta_j` (`contact_ratio_j
     <params>`) to compute the contact sigma :math:`\sigma_c` as follows:
 
@@ -441,6 +441,13 @@ class ALJ(AnisotropicPair):
     central Lennard-Jones potential and a radially-shifted Lennard-Jones
     potential where the shift is anisotropic and depends on the extent of the
     shape in each direction.
+
+    Note:
+        The central term :math:`U_0` depends only on the center-to-center
+        distance :math:`r`. `ALJ` does not apply the orientation-dependent
+        energy rescaling :math:`\varepsilon_s` from `Ramasubramani, V.  et al.
+        2020`_ (Eq. 6), so :math:`U_0` is isotropic and the particle shape
+        enters only through the contact term :math:`U_c`.
 
     Each term has an independent cutoff at which the energy is set to zero.
     The behavior of these cutoffs is dependent on whether a user requires LJ
@@ -493,7 +500,8 @@ class ALJ(AnisotropicPair):
     for the center-center interaction. The second argument is for the
     contact-contact interaction, where :math:`R_i` is the radius of the
     shape's minimal origin-centered bounding sphere of the particle with type
-    :math:`i`.
+    :math:`i`. When `central <params>` is ``False``, only the second argument
+    applies.
 
     Let :math:`\lambda_{min} = 2^{1/6}` be the position of the potential energy
     minimum of the Lennard-Jones potential and
@@ -531,7 +539,7 @@ class ALJ(AnisotropicPair):
 
             \begin{split}
             r_{\mathrm{cut},ij} = \max \bigg( & \frac{\lambda_{min}}{2}
-            (\sigma_i + \sigma_j)),  \\
+            (\sigma_i + \sigma_j),  \\
             & R_i + R_j + R_{\mathrm{rounding},i} +
             R_{\mathrm{rounding},j} + \frac{\lambda_{cut}^{attractive}}{2}
             (\beta_i \cdot \sigma_i + \beta_j \cdot \sigma_j) \bigg)
@@ -563,7 +571,7 @@ class ALJ(AnisotropicPair):
     Example::
 
         nl = hoomd.md.nlist.Cell(buffer=0.4)
-        alj = hoomd.md.pair.aniso.ALJ(nl, r_cut=2.5)
+        alj = hoomd.md.pair.aniso.ALJ(nl, default_r_cut=2.5)
 
         cube_verts = [(-0.5, -0.5, -0.5),
                       (-0.5, -0.5, 0.5),
@@ -604,7 +612,7 @@ class ALJ(AnisotropicPair):
         import coxeter
 
         nl = hoomd.md.nlist.Cell(buffer=0.4)
-        alj = hoomd.md.pair.aniso.ALJ(nl, r_cut=2.5)
+        alj = hoomd.md.pair.aniso.ALJ(nl, default_r_cut=2.5)
 
         cube_verts = [[-0.5, -0.5, -0.5],
                       [-0.5, -0.5, 0.5],
@@ -654,6 +662,8 @@ class ALJ(AnisotropicPair):
         * ``average_simplices`` (`bool`, **optional**) - Whether to average over
           simplices. Defaults to ``True``. See class documentation for more
           information.
+        * ``central`` (`bool`, **optional**) - Whether to include the central
+          interaction :math:`U_0`. Defaults to ``True``.
 
         Type: `hoomd.data.typeparam.TypeParameter` [`tuple` [``particle_types``,
         ``particle_types``], `dict`]
@@ -699,6 +709,7 @@ class ALJ(AnisotropicPair):
                 contact_ratio_i=0.15,
                 contact_ratio_j=0.15,
                 average_simplices=True,
+                central=True,
                 len_keys=2,
             ),
         )
