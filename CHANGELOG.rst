@@ -10,7 +10,7 @@ Next release
 *Added*
 
 * Make Helfrich mesh potential MPI executable (#2392).
-* Add the ``central`` parameter to ``hoomd.md.pair.aniso.ALJ`` to allow omission the center-center interaction (#2409).
+* Add the ``central`` parameter to ``hoomd.md.pair.aniso.ALJ`` to allow omission of the center-center interaction (#2409).
 
 *Changed*
 
