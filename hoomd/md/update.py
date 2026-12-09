@@ -109,6 +109,9 @@ class ReverseNonequilibriumShearFlow(Updater):
     to calculate the momentum flux and, in conjunction with the shear velocity
     field that is generated, determine the shear viscosity.
 
+    Note:
+        Rigid body constituent particles should not be included in `filter`
+
     .. rubric:: Examples:
 
     To implement the method as originally proposed by `Müller-Plathe`_,
@@ -329,6 +332,11 @@ class ReversePerturbationFlow(Updater):
         max_slab=-1,
         min_slab=-1,
     ):
+        warnings.warn(
+            "ReversePerturbationFlow is deprecated, use ReverseNonequilibriumShearFlow",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         params = ParameterDict(
             filter=hoomd.filter.ParticleFilter,
             flow_target=hoomd.variant.Variant,

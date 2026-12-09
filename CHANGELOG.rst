@@ -19,6 +19,8 @@ Next release
 
 *Deprecated*
 
+* ``hoomd.md.update.ReversePerturbationFlow`` (#2405).
+
 *Removed*
 
 *Fixed*
