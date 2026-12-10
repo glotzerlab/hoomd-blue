@@ -30,6 +30,12 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
     {
     m_exec_conf->msg->notice(5) << "Constructing HelfrichMeshForceCompute" << endl;
 
+    if (!m_mesh_data->isOriented())
+        {
+        m_exec_conf->msg->error() << "mesh.bending.Helfrich: The used mesh is not oriented!" << endl;
+        throw runtime_error("Error setting mesh for Helfrich when H0 =/= 0");
+        }
+
     // allocate the parameters
     GPUArray<Scalar> params(m_mesh_data->getMeshBondData()->getNTypes(), m_exec_conf);
     m_params.swap(params);

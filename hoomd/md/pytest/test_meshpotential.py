@@ -580,16 +580,27 @@ def test_volume_ignore_type(simulation_factory, tetrahedron_snapshot_factory):
     np.testing.assert_allclose(mesh_potential.volume, [0.107227], rtol=1e-2, atol=1e-5)
 
 
-def test_volume_unoriented_mesh_error(
-    simulation_factory, tetrahedron_snapshot_factory):
+@pytest.mark.parametrize(
+    "mesh_potential_cls, potential_kwargs",
+    [
+        (hoomd.md.mesh.conservation.Volume, dict(k=1, V0=1)),
+        (hoomd.md.mesh.bending.Helfrich, dict(k=1)),
+    ],
+)
+def test_unoriented_mesh_error(
+    simulation_factory,
+    tetrahedron_snapshot_factory,
+    mesh_potential_cls,
+    potential_kwargs,
+):
     sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
     mesh = hoomd.mesh.Mesh()
     triangles = [[2, 0, 1], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
     with pytest.warns(UserWarning):
         mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
 
-    mesh_potential = hoomd.md.mesh.conservation.Volume(mesh)
-    mesh_potential.params.default = dict(k=1, V0=1)
+    mesh_potential = mesh_potential_cls(mesh)
+    mesh_potential.params.default = potential_kwargs
 
     integrator = hoomd.md.Integrator(dt=0.005)
 
