@@ -61,7 +61,9 @@ class PYBIND11_EXPORT MeshDefinition
     //! Constructs a NULL MeshDefinition
     MeshDefinition();
     //! Constructs a MeshDefinition with a simply initialized ParticleData
-    MeshDefinition(std::shared_ptr<SystemDefinition> sysdef, unsigned int n_types, bool is_oriented);
+    MeshDefinition(std::shared_ptr<SystemDefinition> sysdef,
+                   unsigned int n_types,
+                   bool is_oriented);
 
     //! Access the mesh triangle data defined for the simulation
     std::shared_ptr<TriangleData> getMeshTriangleData()

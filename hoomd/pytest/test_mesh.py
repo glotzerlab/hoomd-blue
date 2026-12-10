@@ -79,7 +79,7 @@ def test_mesh_setter():
     assert mesh.size == 2
     assert numpy.array_equal(mesh.triangulation["triangles"], mesh_triangles)
     assert numpy.array_equal(mesh.triangulation["type_ids"], mesh_type_ids)
-    assert mesh.is_oriented 
+    assert mesh.is_oriented
 
 
 def test_mesh_setter_attached(simulation_factory, mesh_snapshot_factory):
@@ -110,7 +110,8 @@ def test_mesh_setter_attached(simulation_factory, mesh_snapshot_factory):
     assert numpy.array_equal(
         mesh.bonds, numpy.array([[0, 1], [1, 2], [0, 2], [1, 3], [2, 3]])
     )
-    assert mesh.is_oriented 
+    assert mesh.is_oriented
+
 
 def test_mesh_not_oriented_warning():
     mesh = Mesh()
@@ -120,7 +121,7 @@ def test_mesh_not_oriented_warning():
     mesh_triangles = numpy.array([[0, 2, 1], [0, 1, 3], [2, 1, 3], [0, 3, 2]])
 
     with pytest.warns(UserWarning):
-    	mesh.triangulation = dict(type_ids=mesh_type_ids, triangles=mesh_triangles)
+        mesh.triangulation = dict(type_ids=mesh_type_ids, triangles=mesh_triangles)
 
     # the triangulation is still set
     assert mesh.size == 4
@@ -132,9 +133,11 @@ def test_mesh_non_manifold_error():
 
     mesh_type_ids = numpy.array([0, 0, 0, 0, 0])
 
-    mesh_triangles = numpy.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2], [0, 1, 2]])
+    mesh_triangles = numpy.array(
+        [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2], [0, 1, 2]]
+    )
 
     with pytest.raises(ValueError):
-    	mesh.triangulation = dict(type_ids=mesh_type_ids, triangles=mesh_triangles)
+        mesh.triangulation = dict(type_ids=mesh_type_ids, triangles=mesh_triangles)
 
     assert mesh.size == 0

@@ -31,7 +31,8 @@ VolumeConservationMeshForceCompute::VolumeConservationMeshForceCompute(
 
     if (!m_mesh_data->isOriented())
         {
-        m_exec_conf->msg->error() << "mesh.conservation.Volume: The used mesh is not oriented!" << endl;
+        m_exec_conf->msg->error() << "mesh.conservation.Volume: The used mesh is not oriented!"
+                                  << endl;
         throw runtime_error("Error setting mesh for VolumeConservationMeshForceCompute");
         }
 

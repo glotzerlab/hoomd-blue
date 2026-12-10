@@ -32,7 +32,8 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
 
     if (!m_mesh_data->isOriented())
         {
-        m_exec_conf->msg->error() << "mesh.bending.Helfrich: The used mesh is not oriented!" << endl;
+        m_exec_conf->msg->error() << "mesh.bending.Helfrich: The used mesh is not oriented!"
+                                  << endl;
         throw runtime_error("Error setting mesh for Helfrich when H0 =/= 0");
         }
 

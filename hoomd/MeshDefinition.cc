@@ -21,7 +21,9 @@ MeshDefinition::MeshDefinition() { }
 
 /*! \param sysdef Simulation system
  */
-MeshDefinition::MeshDefinition(std::shared_ptr<SystemDefinition> sysdef, unsigned int n_types, bool is_oriented)
+MeshDefinition::MeshDefinition(std::shared_ptr<SystemDefinition> sysdef,
+                               unsigned int n_types,
+                               bool is_oriented)
     : m_sysdef(sysdef), m_meshbond_data(std::shared_ptr<MeshBondData>(
                             new MeshBondData(m_sysdef->getParticleData(), n_types))),
       m_meshtriangle_data(

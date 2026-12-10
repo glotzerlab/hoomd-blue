@@ -38,8 +38,6 @@ import numpy as np
 import warnings
 
 
-
-
 class Mesh(_HOOMDBaseObject):
     """Data structure combining multiple particles into a mesh.
 
@@ -109,7 +107,7 @@ class Mesh(_HOOMDBaseObject):
         self._cpp_obj = _hoomd.MeshDefinition(
             self._simulation.state._cpp_sys_def,
             len(self._param_dict["types"]),
-            self._oriented
+            self._oriented,
         )
 
         self._cpp_obj.setTypes(list(self._param_dict["types"]))
