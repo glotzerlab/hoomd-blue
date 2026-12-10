@@ -580,6 +580,31 @@ def test_volume_ignore_type(simulation_factory, tetrahedron_snapshot_factory):
     np.testing.assert_allclose(mesh_potential.volume, [0.107227], rtol=1e-2, atol=1e-5)
 
 
+def test_volume_unoriented_mesh_error(
+    simulation_factory, tetrahedron_snapshot_factory):
+    sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
+    mesh = hoomd.mesh.Mesh()
+    triangles = [[2, 0, 1], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
+    with pytest.warns(UserWarning):
+        mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    mesh_potential = hoomd.md.mesh.conservation.Volume(mesh)
+    mesh_potential.params.default = dict(k=1, V0=1)
+
+    integrator = hoomd.md.Integrator(dt=0.005)
+
+    integrator.forces.append(mesh_potential)
+
+    langevin = hoomd.md.methods.Langevin(
+        kT=1, filter=hoomd.filter.All(), default_gamma=0.1
+    )
+    integrator.methods.append(langevin)
+    sim.operations.integrator = integrator
+
+    with pytest.raises(RuntimeError):
+        sim.run(0)
+
+
 def test_auto_detach_simulation(simulation_factory, tetrahedron_snapshot_factory):
     sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
     mesh = hoomd.mesh.Mesh()
