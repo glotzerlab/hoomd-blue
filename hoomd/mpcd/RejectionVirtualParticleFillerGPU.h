@@ -276,6 +276,7 @@ template<class Geometry> void RejectionVirtualParticleFillerGPU<Geometry>::fill(
                                                           d_fill_cells.data,
                                                           this->m_num_fill_cells,
                                                           global_box,
+                                                          this->m_pdata->getBox(),
                                                           draw_box,
                                                           ci,
                                                           global_dim,

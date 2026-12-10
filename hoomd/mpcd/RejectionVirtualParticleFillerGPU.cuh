@@ -69,6 +69,7 @@ struct draw_virtual_particles_args_t
                                   const unsigned int* _d_fill_cells,
                                   const unsigned int _num_fill_cells,
                                   const BoxDim& _global_box,
+                                  const BoxDim& _local_box,
                                   const BoxDim& _draw_box,
                                   const Index3D _ci,
                                   const uint3 _global_dim,
@@ -86,11 +87,11 @@ struct draw_virtual_particles_args_t
                                   unsigned int* _d_max_observed)
         : d_tmp_pos(_d_tmp_pos), d_tmp_vel(_d_tmp_vel), d_keep_particles(_d_keep_particles),
           d_fill_cells(_d_fill_cells), num_fill_cells(_num_fill_cells), global_box(_global_box),
-          draw_box(_draw_box), ci(_ci), global_dim(_global_dim), origin(_origin), inv_dim(_inv_dim),
-          mean_per_cell(_mean_per_cell), max_per_cell(_max_per_cell), vel_factor(_vel_factor),
-          type(_type), timestep(_timestep), seed(_seed), filler_id(_filler_id),
-          block_size(_block_size), threads_per_cell(_threads_per_cell),
-          d_max_observed(_d_max_observed)
+          local_box(_local_box), draw_box(_draw_box), ci(_ci), global_dim(_global_dim),
+          origin(_origin), inv_dim(_inv_dim), mean_per_cell(_mean_per_cell),
+          max_per_cell(_max_per_cell), vel_factor(_vel_factor), type(_type), timestep(_timestep),
+          seed(_seed), filler_id(_filler_id), block_size(_block_size),
+          threads_per_cell(_threads_per_cell), d_max_observed(_d_max_observed)
         {
         }
 
@@ -100,6 +101,7 @@ struct draw_virtual_particles_args_t
     const unsigned int* d_fill_cells;
     const unsigned int num_fill_cells;
     const BoxDim global_box;
+    const BoxDim local_box;
     const BoxDim draw_box;
     const Index3D ci;
     const uint3 global_dim;
@@ -250,6 +252,7 @@ __global__ void classify_cells(bool* d_flags,
  * \param d_fill_cells Local 1D indices of the cells that need filling
  * \param num_fill_cells Number of cells that need filling
  * \param global_box Global simulation box
+ * \param local_box Box of this rank
  * \param draw_box Box with the extent of one cell and the tilt of the global box
  * \param ci Indexer for the local cells
  * \param global_dim Global cell dimensions
@@ -282,6 +285,7 @@ __global__ void draw_virtual_particles(Scalar4* d_tmp_pos,
                                        const unsigned int* d_fill_cells,
                                        const unsigned int num_fill_cells,
                                        const BoxDim global_box,
+                                       const BoxDim local_box,
                                        const BoxDim draw_box,
                                        const Index3D ci,
                                        const uint3 global_dim,
@@ -336,10 +340,6 @@ __global__ void draw_virtual_particles(Scalar4* d_tmp_pos,
         return;
         }
 
-    hoomd::RandomGenerator rng(
-        hoomd::Seed(hoomd::RNGIdentifier::VirtualParticleFiller, timestep, seed),
-        hoomd::Counter(wrappedCellIndex(gi, gj, gk, global_dim), filler_id, 2 + offset));
-
     for (unsigned int p = offset, pidx = n * max_per_cell + offset; p < max_per_cell;
          p += threads_per_cell, pidx += threads_per_cell)
         {
@@ -348,6 +348,11 @@ __global__ void draw_virtual_particles(Scalar4* d_tmp_pos,
             d_keep_particles[pidx] = false;
             continue;
             }
+
+        hoomd::RandomGenerator rng(
+            hoomd::Seed(hoomd::RNGIdentifier::VirtualParticleFiller, timestep, seed),
+            hoomd::Counter(wrappedCellIndex(gi, gj, gk, global_dim), filler_id, 2 + p));
+
         Scalar3 pos = make_scalar3(hoomd::UniformDistribution<Scalar>(-half_w.x, half_w.x)(rng),
                                    hoomd::UniformDistribution<Scalar>(-half_w.y, half_w.y)(rng),
                                    hoomd::UniformDistribution<Scalar>(-half_w.z, half_w.z)(rng));
@@ -356,10 +361,15 @@ __global__ void draw_virtual_particles(Scalar4* d_tmp_pos,
         draw_box.wrap(pos, img);
         pos += cell_center;
 
-        const bool is_outside = geom.isOutside(pos);
-        d_keep_particles[pidx] = is_outside;
+        const Scalar3 f_local = local_box.makeFraction(pos);
+        const bool in_rank = f_local.x >= Scalar(0.0) && f_local.x < Scalar(1.0)
+                             && f_local.y >= Scalar(0.0) && f_local.y < Scalar(1.0)
+                             && f_local.z >= Scalar(0.0) && f_local.z < Scalar(1.0);
 
-        if (!is_outside)
+        const bool keep = in_rank && geom.isOutside(pos);
+        d_keep_particles[pidx] = keep;
+
+        if (!keep)
             continue;
 
         d_tmp_pos[pidx] = make_scalar4(pos.x, pos.y, pos.z, __int_as_scalar(type));
@@ -438,6 +448,7 @@ cudaError_t draw_virtual_particles(const draw_virtual_particles_args_t& args, co
                                    args.d_fill_cells,
                                    args.num_fill_cells,
                                    args.global_box,
+                                   args.local_box,
                                    args.draw_box,
                                    args.ci,
                                    args.global_dim,

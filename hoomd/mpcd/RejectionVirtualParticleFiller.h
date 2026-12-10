@@ -293,6 +293,7 @@ template<class Geometry> void RejectionVirtualParticleFiller<Geometry>::fill(uin
 
     const BoxDim& global_box = m_pdata->getGlobalBox();
     const Scalar3 global_L = global_box.getL();
+    const BoxDim& local_box = m_pdata->getBox();
 
     // the cells this rank owns, and where they sit in the global grid
     const uint3 global_dim = m_cl->getGlobalDim();
@@ -395,20 +396,28 @@ template<class Geometry> void RejectionVirtualParticleFiller<Geometry>::fill(uin
                 draw_box.wrap(particle, img);
                 particle += cell_center;
 
-                if (m_geom->isOutside(particle))
-                    {
-                    h_tmp_pos.data[num_selected]
-                        = make_scalar4(particle.x, particle.y, particle.z, __int_as_scalar(m_type));
+                if (!m_geom->isOutside(particle))
+                    continue;
 
-                    hoomd::NormalDistribution<Scalar> gen(vel_factor, 0.0);
-                    Scalar3 vel;
-                    gen(vel.x, vel.y, rng);
-                    vel.z = gen(rng);
-                    m_geom->addToVirtualParticleVelocity(vel, particle);
-                    h_tmp_vel.data[num_selected]
-                        = make_scalar4(vel.x, vel.y, vel.z, __int_as_scalar(mpcd::detail::NO_CELL));
-                    ++num_selected;
-                    }
+                hoomd::NormalDistribution<Scalar> gen(vel_factor, 0.0);
+                Scalar3 vel;
+                gen(vel.x, vel.y, rng);
+                vel.z = gen(rng);
+
+                // a cell shared with a neighboring rank is drawn identically on both, so each rank
+                // keeps only the particles inside its own rank.
+                const Scalar3 f_local = local_box.makeFraction(particle);
+                if (f_local.x < Scalar(0.0) || f_local.x >= Scalar(1.0) || f_local.y < Scalar(0.0)
+                    || f_local.y >= Scalar(1.0) || f_local.z < Scalar(0.0)
+                    || f_local.z >= Scalar(1.0))
+                    continue;
+
+                m_geom->addToVirtualParticleVelocity(vel, particle);
+                h_tmp_pos.data[num_selected]
+                    = make_scalar4(particle.x, particle.y, particle.z, __int_as_scalar(m_type));
+                h_tmp_vel.data[num_selected]
+                    = make_scalar4(vel.x, vel.y, vel.z, __int_as_scalar(mpcd::detail::NO_CELL));
+                ++num_selected;
                 }
             }
         } while (max_observed > m_alloc_per_cell);
