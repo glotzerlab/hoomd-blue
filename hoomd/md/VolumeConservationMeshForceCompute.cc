@@ -29,6 +29,12 @@ VolumeConservationMeshForceCompute::VolumeConservationMeshForceCompute(
     {
     m_exec_conf->msg->notice(5) << "Constructing VolumeConservationMeshForceCompute" << endl;
 
+    if (!m_mesh_data->isOriented())
+        {
+        m_exec_conf->msg->error() << "mesh.volume: The used mesh is not oriented!" << endl;
+        throw runtime_error("Error setting mesh for VolumeConservationMeshForceCompute");
+        }
+
     unsigned int n_types = m_mesh_data->getMeshTriangleData()->getNTypes();
 
     if (m_ignore_type)
