@@ -201,65 +201,79 @@ class Mesh(_HOOMDBaseObject):
             return self._cpp_obj.isOriented()
         return self._oriented
 
+
     def orient(self, positions=None, reverse=False):
         """Orient the triangles consistently.
 
         Reverses the vertex order of triangles whose orientation conflicts
         with that of their neighbors, so that neighboring triangles traverse
-        their shared edge in opposite directions. For every connected
-        component the first triangle (lowest index) keeps its orientation
-        and all other triangles are oriented to match it.
+        their shared edge in opposite directions. This is done for every
+        connected component separately.
+
+        Without ``positions``, the first triangle (lowest index) of every
+        component keeps its orientation and all other triangles are oriented
+        to match it.
+
+        With ``positions``, the volume enclosed by every closed component is
+        computed and the component
+        is oriented such that its volume is positive. Components with a
+        boundary enclose no volume. They are oriented according to their
+        first triangle.
 
         Args:
-            positions: Not implemented yet. Must be `None`.
-            reverse (bool): If `True`, reverse the orientation of every
-                triangle after orienting, so that each component is oriented
-                opposite to its first triangle.
-
-        Note:
-            The triangulation is assigned again, so it can be called before
-            or after attaching the mesh. Triangle type ids are unchanged.
+            positions ((*N*, 3) `numpy.ndarray` of ``float``): Positions of
+                the mesh vertices, indexed by particle tag. They must not be
+                wrapped across periodic boundaries. `None` orients according
+                to the first triangle of each component.
+            reverse (bool): If `True`, use the opposite orientation: without
+                ``positions`` the reverse of the first triangle of each
+                component, with ``positions`` negative volumes.
         """
-
         triangulation = self.triangulation
         triangles = np.array(triangulation["triangles"])
+        type_ids = np.array(triangulation["type_ids"])
 
         n_tri = len(triangles)
-        flip = np.zeros(n_tri, dtype=bool)
         if n_tri == 0:
-            return flip
-    
+            return
+
         n = triangles.max() + 1
         directed_bond = np.concatenate(
             [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]
         )
-        dbinv, dbcounts =  self._label_bonds(directed_bond,n)
-
         triangle_of_edge = np.tile(np.arange(n_tri), 3)
         is_ascending_edge = directed_bond[:, 0] < directed_bond[:, 1]
-    
-        ordered_label = np.argsort(dbinv)
-        starts = (np.cumsum(dbcounts) - dbcounts)[dbcounts == 2]
-        first, second = ordered_labels[starts], ordered_labels[starts + 1]
+
+        bond_inv, bond_counts = self._label_bonds(np.sort(directed_bond, axis=1), n)
+
+        on_boundary = np.zeros(n_tri, dtype=bool)
+        on_boundary[triangle_of_edge[bond_counts[bond_inv] == 1]] = True
+
+        ordered_bond = np.argsort(bond_inv)
+        starts = (np.cumsum(bond_counts) - bond_counts)[bond_counts == 2]
+        first, second = ordered_bond[starts], ordered_bond[starts + 1]
         tri_a, tri_b = triangle_of_edge[first], triangle_of_edge[second]
         same_direction = is_ascending_edge[first] == is_ascending_edge[second]
-    
-        # Neighbor lists in CSR layout; each pair is stored in both directions.
+
         source = np.concatenate([tri_a, tri_b])
         target = np.concatenate([tri_b, tri_a])
         conflict = np.concatenate([same_direction, same_direction])
-        by_source = np.argsort(source) # start with 0th triangle
+        by_source = np.argsort(source)
         target = target[by_source]
         conflict = conflict[by_source]
-        indptr = np.concatenate([[0], np.cumsum(np.bincount(source))]) # neighbors
-    
+        indptr = np.concatenate([[0], np.cumsum(np.bincount(source, minlength=n_tri))])
+
         flip = [False] * n_tri
         visited = [False] * n_tri
+        labels = [0] * n_tri
+        n_components = 0
         for idx in range(n_tri):
             if visited[idx]:
                 continue
             visited[idx] = True
-            queue = deque([seed])
+            labels[idx] = n_components
+            n_components += 1
+            queue = deque([idx])
             while queue:
                 t = queue.popleft()
                 for k in range(indptr[t], indptr[t + 1]):
@@ -267,6 +281,7 @@ class Mesh(_HOOMDBaseObject):
                     needed = conflict[k] != flip[t]
                     if not visited[neighbor]:
                         visited[neighbor] = True
+                        labels[neighbor] = labels[t]
                         flip[neighbor] = needed
                         queue.append(neighbor)
                     elif flip[neighbor] != needed:
@@ -274,11 +289,41 @@ class Mesh(_HOOMDBaseObject):
                             "Mesh triangulation is not orientable (the surface "
                             "contains a Moebius-like twist)."
                         )
-    
-        if reverse:
-            flip = ~flip
-        triangles[flip] = triangles[flip][:, [0, 2, 1]]
 
+        flip = np.array(flip)
+        labels = np.array(labels)
+
+        if positions is None:
+            if reverse:
+                flip = ~flip
+        else:
+            positions = np.asarray(positions, dtype=float)
+            if positions.ndim != 2 or positions.shape[1] != 3:
+                raise ValueError("positions must have shape (N, 3).")
+            if triangles.max() >= len(positions):
+                raise ValueError("positions does not contain all mesh vertices.")
+
+            closed = np.bincount(labels, weights=on_boundary, minlength=n_components) == 0
+            oriented = triangles.copy()
+            oriented[flip] = oriented[flip][:, [0, 2, 1]]
+            
+            a, b, c = (positions[oriented[:, i]] for i in range(3))
+            volumes = np.einsum("ij,ij->i", np.cross(c, b), a) / 6.0
+            volumes = np.bincount(labels, weights=volumes, minlength=n_components)
+
+            wrong_sign = volumes > 0 if reverse else volumes < 0
+            flip_component = (closed & wrong_sign) | (~closed & reverse)
+            flip = flip ^ flip_component[labels]
+
+            if not closed.all():
+                warnings.warn(
+                    f"{np.count_nonzero(~closed)} mesh component(s) are not "
+                    "closed and enclose no volume. They are oriented "
+                    "according to their first triangle.",
+                    UserWarning
+                )
+
+        triangles[flip] = triangles[flip][:, [0, 2, 1]]
         self.triangulation = dict(type_ids=type_ids, triangles=triangles)
 
     def create_dynamical_bonding_updater(self, trigger, kT, forces=[]):
