@@ -111,7 +111,7 @@ class PYBIND11_EXPORT MeshDefinition
 
     void setOriented(bool is_oriented)
         {
-        m_is_oriented = is_oriented; 
+        m_is_oriented = is_oriented;
         }
 
     BondData::Snapshot getBondData();
@@ -129,7 +129,7 @@ class PYBIND11_EXPORT MeshDefinition
     std::shared_ptr<SystemDefinition> m_sysdef;        //!< System definition
     std::shared_ptr<MeshBondData> m_meshbond_data;     //!< Bond data for the mesh
     std::shared_ptr<TriangleData> m_meshtriangle_data; //!< Triangle data for the mesh
-    bool m_is_oriented;                         //!< Triangulation is consistently oriented
+    bool m_is_oriented;                                //!< Triangulation is consistently oriented
     GPUArray<uint2> m_neigh_to_bond;                   //!< triangle ids corresponding to bond
     GPUArray<uint3> m_neigh_to_triag;                  //!< bond ids corresponding to triangle
     };

@@ -113,6 +113,7 @@ def test_mesh_setter_attached(simulation_factory, mesh_snapshot_factory):
     )
     assert mesh.is_oriented
 
+
 def test_mesh_setter_not_oriented_attached(simulation_factory, mesh_snapshot_factory):
     sim = simulation_factory(mesh_snapshot_factory(d=0.969, L=5))
     mesh = Mesh()
@@ -129,7 +130,7 @@ def test_mesh_setter_not_oriented_attached(simulation_factory, mesh_snapshot_fac
     mesh_triangles = numpy.array([[0, 1, 2], [2, 3, 1]])
 
     with pytest.warns(UserWarning):
-         mesh.triangulation = dict(type_ids=mesh_type_ids, triangles=mesh_triangles)
+        mesh.triangulation = dict(type_ids=mesh_type_ids, triangles=mesh_triangles)
 
     assert mesh.size == 2
     assert numpy.array_equal(mesh.triangulation["triangles"], mesh_triangles)
@@ -219,18 +220,40 @@ def test_orient_flipped_triangle():
 
     assert mesh.is_oriented
     assert _is_consistent(mesh.triangulation["triangles"])
-    assert numpy.array_equal(mesh.triangulation["triangles"],tetrahedron)
+    assert numpy.array_equal(mesh.triangulation["triangles"], tetrahedron)
 
     mesh.orient(reverse=True)
 
     assert mesh.is_oriented
     assert _is_consistent(mesh.triangulation["triangles"])
-    assert numpy.array_equal(mesh.triangulation["triangles"],tetrahedron[:,[0,2,1]])
+    assert numpy.array_equal(mesh.triangulation["triangles"], tetrahedron[:, [0, 2, 1]])
 
 
 def test_orient_disconnected_components():
-    not_oriented_triangles = numpy.array([[2, 1, 0], [1, 0, 3], [2, 0, 3], [1, 2, 3], [5, 6, 4], [4, 5, 7], [6, 4, 7], [6, 5, 7]])
-    triangles = numpy.array([[2, 1, 0], [1, 3, 0], [2, 0, 3], [1, 2, 3], [5, 6, 4], [4, 7, 5], [6, 7, 4], [6, 5, 7]])
+    not_oriented_triangles = numpy.array(
+        [
+            [2, 1, 0],
+            [1, 0, 3],
+            [2, 0, 3],
+            [1, 2, 3],
+            [5, 6, 4],
+            [4, 5, 7],
+            [6, 4, 7],
+            [6, 5, 7],
+        ]
+    )
+    triangles = numpy.array(
+        [
+            [2, 1, 0],
+            [1, 3, 0],
+            [2, 0, 3],
+            [1, 2, 3],
+            [5, 6, 4],
+            [4, 7, 5],
+            [6, 7, 4],
+            [6, 5, 7],
+        ]
+    )
     mesh = _make_mesh(not_oriented_triangles)
     assert not mesh.is_oriented
 
@@ -238,15 +261,15 @@ def test_orient_disconnected_components():
 
     assert mesh.is_oriented
     assert _is_consistent(mesh.triangulation["triangles"])
-    
-    print(mesh.triangulation["triangles"],not_oriented_triangles)
-    assert numpy.array_equal(mesh.triangulation["triangles"],triangles)
+
+    print(mesh.triangulation["triangles"], not_oriented_triangles)
+    assert numpy.array_equal(mesh.triangulation["triangles"], triangles)
 
     mesh.orient(reverse=True)
 
     assert mesh.is_oriented
     assert _is_consistent(mesh.triangulation["triangles"])
-    assert numpy.array_equal(mesh.triangulation["triangles"],triangles[:,[0,2,1]])
+    assert numpy.array_equal(mesh.triangulation["triangles"], triangles[:, [0, 2, 1]])
 
 
 def test_orient_not_orientable():
@@ -282,12 +305,12 @@ def test_orient_via_positions():
     non_oriented_tetrahedron = numpy.array([[1, 2, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
     tetrahedron = numpy.array([[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
     tetrahedron_positions = 0.5 * numpy.array(
-    [
-        [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
-        [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
-    ]
+        [
+            [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
+            [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
+        ]
     )
     mesh = _make_mesh(tetrahedron)
     volume_orig = _volume(non_oriented_tetrahedron, tetrahedron_positions)
@@ -308,20 +331,30 @@ def test_orient_via_positions():
     triangles_flip = mesh.triangulation["triangles"]
     assert mesh.is_oriented
     assert _volume(triangles_flip, tetrahedron_positions) == -volume_new
-    assert numpy.array_equal(triangles, triangles_flip[:,[0,2,1]])
+    assert numpy.array_equal(triangles, triangles_flip[:, [0, 2, 1]])
 
 
 def test_orient_positions_disconnected_components():
-    tetrahedron = numpy.array([[1, 2, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
     tetrahedron_positions = 0.5 * numpy.array(
-    [
-        [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
-        [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
-    ]
+        [
+            [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
+            [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
+        ]
     )
-    triangles = numpy.vstack([[1, 2, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3], [6, 5, 4], [4, 5, 7], [6, 7, 4], [5, 6, 7]])
+    triangles = numpy.vstack(
+        [
+            [1, 2, 0],
+            [0, 1, 3],
+            [2, 0, 3],
+            [1, 2, 3],
+            [6, 5, 4],
+            [4, 5, 7],
+            [6, 7, 4],
+            [5, 6, 7],
+        ]
+    )
     positions = numpy.vstack([tetrahedron_positions, tetrahedron_positions + 10.0])
     mesh = _make_mesh(triangles)
 
@@ -337,8 +370,7 @@ def test_orient_positions_disconnected_components():
     oriented_flip = mesh.triangulation["triangles"]
     assert _volume(oriented_flip[:4], positions) < 0
     assert _volume(oriented_flip[4:], positions) < 0
-    assert numpy.array_equal(oriented,oriented_flip[:,[0,2,1]])
-
+    assert numpy.array_equal(oriented, oriented_flip[:, [0, 2, 1]])
 
 
 def test_orient_positions_open_component_warning():
@@ -346,12 +378,12 @@ def test_orient_positions_open_component_warning():
     strip = numpy.array([[4, 5, 6], [4, 5, 7]])
     triangles = numpy.vstack([tetrahedron, strip])
     tetrahedron_positions = 0.5 * numpy.array(
-    [
-        [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
-        [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
-    ]
+        [
+            [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
+            [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
+        ]
     )
     positions = numpy.vstack([tetrahedron_positions, tetrahedron_positions + 10.0])
     mesh = _make_mesh(triangles)
@@ -363,12 +395,12 @@ def test_orient_positions_open_component_warning():
 def test_orient_position_errors():
     tetrahedron = numpy.array([[1, 2, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
     tetrahedron_positions = 0.5 * numpy.array(
-    [
-        [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
-        [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
-        [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
-    ]
+        [
+            [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [-1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
+            [0.0, 1.0, 1.0 / numpy.sqrt(2.0)],
+            [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
+        ]
     )
     mesh = _make_mesh(tetrahedron)
 

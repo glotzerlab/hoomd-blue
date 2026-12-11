@@ -39,7 +39,6 @@ import warnings
 from collections import deque
 
 
-
 class Mesh(_HOOMDBaseObject):
     """Data structure combining multiple particles into a mesh.
 
@@ -128,7 +127,7 @@ class Mesh(_HOOMDBaseObject):
         self._check_triangulation(triangulation["triangles"])
         return triangulation
 
-    def _label_bonds(self,bonds,n):
+    def _label_bonds(self, bonds, n):
         bond_label = bonds[:, 0] * n + bonds[:, 1]
         _, inv, counts = np.unique(bond_label, return_inverse=True, return_counts=True)
         return inv, counts
@@ -140,15 +139,15 @@ class Mesh(_HOOMDBaseObject):
             directed_bond = np.concatenate(
                 [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]
             )
-            
-            _, sbcounts = self._label_bonds(np.sort(directed_bond, axis=1),n)
+
+            _, sbcounts = self._label_bonds(np.sort(directed_bond, axis=1), n)
             if (sbcounts > 2).any():
                 raise ValueError(
                     f"Mesh triangulation has {np.count_nonzero(sbcounts > 2)} "
                     "non-manifold edges (shared by more than two triangles)."
                 )
 
-            dbinv, dbcounts =  self._label_bonds(directed_bond,n)
+            dbinv, dbcounts = self._label_bonds(directed_bond, n)
             if (dbcounts[dbinv] > 1).any():
                 oriented = False
                 warnings.warn(
@@ -202,7 +201,6 @@ class Mesh(_HOOMDBaseObject):
         if self._attached:
             return self._cpp_obj.isOriented()
         return self._oriented
-
 
     def orient(self, positions=None, reverse=False):
         """Orient the triangles consistently.
@@ -305,10 +303,12 @@ class Mesh(_HOOMDBaseObject):
             if triangles.max() >= len(positions):
                 raise ValueError("positions does not contain all mesh vertices.")
 
-            closed = np.bincount(labels, weights=on_boundary, minlength=n_components) == 0
+            closed = (
+                np.bincount(labels, weights=on_boundary, minlength=n_components) == 0
+            )
             oriented = triangles.copy()
             oriented[flip] = oriented[flip][:, [0, 2, 1]]
-            
+
             a, b, c = (positions[oriented[:, i]] for i in range(3))
             volumes = np.einsum("ij,ij->i", np.cross(c, b), a) / 6.0
             volumes = np.bincount(labels, weights=volumes, minlength=n_components)
@@ -322,7 +322,7 @@ class Mesh(_HOOMDBaseObject):
                     f"{np.count_nonzero(~closed)} mesh component(s) are not "
                     "closed and enclose no volume. They are oriented "
                     "according to their first triangle.",
-                    UserWarning
+                    UserWarning,
                 )
 
         triangles[flip] = triangles[flip][:, [0, 2, 1]]
