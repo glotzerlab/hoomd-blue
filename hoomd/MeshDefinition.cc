@@ -253,6 +253,7 @@ void export_MeshDefinition(pybind11::module& m)
         .def("setTypes", &MeshDefinition::setTypes)
         .def("getSize", &MeshDefinition::getSize)
         .def("isOriented", &MeshDefinition::isOriented)
+        .def("setOriented", &MeshDefinition::setOriented)
         .def_property("triangulation",
                       &MeshDefinition::getTriangulationData,
                       &MeshDefinition::setTriangulationData)

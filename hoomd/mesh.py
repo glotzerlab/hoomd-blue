@@ -161,6 +161,8 @@ class Mesh(_HOOMDBaseObject):
                 )
 
         self._oriented = oriented
+        if self._attached:
+            self._cpp_obj.setOriented(self._oriented)
 
     @log(category="sequence", requires_run=True)
     def type_ids(self):
