@@ -71,7 +71,9 @@ if(ENABLE_GPU)
         CollisionMethod.cu
         CommunicatorGPU.cc
         CommunicatorGPU.cu
+        export_ReverseNonequilibriumShearFlowGPU.cc
         RejectionVirtualParticleFillerGPU.cu
+        ReverseNonequilibriumShearFlowGPUKernel.cu
         SorterGPU.cc
         SorterGPU.cu
         SRDCollisionMethodGPU.cc
