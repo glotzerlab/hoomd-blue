@@ -154,19 +154,6 @@ def test_rcut_invalid(r_cut):
         gay_berne.r_cut[("A", "B")] = r_cut
 
 
-def isclose(value, reference, rtol=5e-6):
-    """Return if two values are close while automatically managing atol."""
-    if isinstance(reference, (Sequence, np.ndarray)):
-        ref = np.asarray(reference, np.float64)
-        val = np.asarray(reference, np.float64)
-        min_value = np.min(np.abs(reference))
-        atol = 1e-6 if min_value == 0 else min_value / 1e4
-        return np.allclose(val, ref, rtol=rtol, atol=atol)
-    else:
-        atol = 1e-6 if reference == 0 else 0
-        return math.isclose(value, reference, rel_tol=rtol, abs_tol=atol)
-
-
 def expand_dict(iterable_dict):
     for values in zip(*iterable_dict.values()):
         yield dict(zip(iterable_dict.keys(), values))
@@ -267,6 +254,7 @@ def _valid_params(particle_types=["A", "B"]):
                 "contact_ratio_i": [0.15, 0.3, 0.145],
                 "contact_ratio_j": [0.15, 0.3, 0.145],
                 "average_simplices": [True, False, True],
+                "central": [True, False, True],
             },
             2,
         ),
@@ -341,6 +329,7 @@ def _valid_params(particle_types=["A", "B"]):
                 "contact_ratio_i": [0.15, 0.3, 0.145],
                 "contact_ratio_j": [0.15, 0.3, 0.145],
                 "average_simplices": [True, False, True],
+                "central": [True, False, True],
             },
             2,
         ),
@@ -416,9 +405,9 @@ def _aniso_forces_and_energies():
                     FETtuple(
                         getattr(md.pair.aniso, pot),
                         params,
-                        computations[pot]["forces"][i],
-                        computations[pot]["energies"][i],
-                        computations[pot]["torques"][i],
+                        np.asarray(computations[pot]["forces"][i], np.float64),
+                        np.asarray(computations[pot]["energies"][i], np.float64),
+                        np.asarray(computations[pot]["torques"][i], np.float64),
                     )
                 )
     return fet_list
@@ -506,10 +495,30 @@ def test_aniso_force_computes(make_two_particle_simulation, aniso_forces_and_ene
         sim_torques = sim.operations.integrator.forces[0].torques
         # Compare the gathered quantities for the potential
         if sim_energies is not None:
-            assert isclose(sim_energies[0], aniso_forces_and_energies.energies[i])
-            assert isclose(sim_forces[0], aniso_forces_and_energies.forces[i])
-            assert isclose(-sim_forces[1], aniso_forces_and_energies.forces[i])
-            assert isclose(sim_torques, aniso_forces_and_energies.torques[i])
+            np.testing.assert_allclose(
+                sim_energies[0],
+                aniso_forces_and_energies.energies[i],
+                rtol=5e-6,
+                atol=1e-6,
+            )
+            np.testing.assert_allclose(
+                sim_forces[0],
+                aniso_forces_and_energies.forces[i],
+                rtol=5e-6,
+                atol=1e-6,
+            )
+            np.testing.assert_allclose(
+                -sim_forces[1],
+                aniso_forces_and_energies.forces[i],
+                rtol=5e-6,
+                atol=1e-6,
+            )
+            np.testing.assert_allclose(
+                sim_torques,
+                aniso_forces_and_energies.torques[i],
+                rtol=5e-6,
+                atol=1e-6,
+            )
 
 
 @pytest.mark.parametrize("pair_potential_spec", _valid_params(), ids=PotentialId())
