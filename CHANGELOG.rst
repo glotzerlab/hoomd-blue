@@ -11,7 +11,7 @@ Next release
 
 * Make Helfrich mesh potential MPI executable (#2392).
 * Added an option to set a local spontaneous curvature to the Helfrich mesh potential (#2398).
-* Add ``hoomd.md.update.ReverseNonequilibriumShearFlow`` (#2405).
+* Add ``hoomd.md.update.ReverseNonequilibriumShearFlow`` (#2405, #2413) .
 * Add the ``central`` parameter to ``hoomd.md.pair.aniso.ALJ`` to allow omission of the center-center interaction (#2409).
 
 *Changed*
