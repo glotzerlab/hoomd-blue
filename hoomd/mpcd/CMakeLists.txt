@@ -3,6 +3,7 @@ if(NOT BUILD_MD)
 endif()
 
 set(_mpcd_sources
+    export_ReverseNonequilibriumShearFlow.cc
     module.cc
     ATCollisionMethod.cc
     CellCommunicator.cc
@@ -14,7 +15,6 @@ set(_mpcd_sources
     ManualVirtualParticleFiller.cc
     ParallelPlateGeometryFiller.cc
     PlanarPoreGeometryFiller.cc
-    ReverseNonequilibriumShearFlow.cc
     Sorter.cc
     SRDCollisionMethod.cc
     StreamingMethod.cc
@@ -38,12 +38,11 @@ set(_mpcd_headers
     ParticleData.h
     ParticleDataSnapshot.h
     ParticleDataUtilities.h
+    ParticleLoader.h
     ParallelPlateGeometryFiller.h
     PlanarPoreGeometryFiller.h
     RejectionVirtualParticleFiller.h
     RequiredDouble.h
-    ReverseNonequilibriumShearFlow.h
-    ReverseNonequilibriumShearFlowUtilities.h
     Sorter.h
     SRDCollisionMethod.h
     StreamingMethod.h
@@ -78,13 +77,13 @@ if(ENABLE_GPU)
         CollisionMethod.cu
         CommunicatorGPU.cc
         CommunicatorGPU.cu
+        export_ReverseNonequilibriumShearFlowGPU.cc
         ParallelPlateGeometryFillerGPU.cc
         ParallelPlateGeometryFillerGPU.cu
         PlanarPoreGeometryFillerGPU.cc
         PlanarPoreGeometryFillerGPU.cu
         RejectionVirtualParticleFillerGPU.cu
-        ReverseNonequilibriumShearFlowGPU.cc
-        ReverseNonequilibriumShearFlowGPU.cu
+        ReverseNonequilibriumShearFlowGPUKernel.cu
         SorterGPU.cc
         SorterGPU.cu
         SRDCollisionMethodGPU.cc
@@ -113,8 +112,6 @@ if(ENABLE_GPU)
         PlanarPoreGeometryFillerGPU.h
         RejectionVirtualParticleFillerGPU.cuh
         RejectionVirtualParticleFillerGPU.h
-        ReverseNonequilibriumShearFlowGPU.cuh
-        ReverseNonequilibriumShearFlowGPU.h
         SorterGPU.cuh
         SorterGPU.h
         SRDCollisionMethodGPU.cuh
