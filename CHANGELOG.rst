@@ -10,7 +10,7 @@ Next release
 *Added*
 
 * Make Helfrich mesh potential MPI executable (#2392).
-* Add ``hoomd.md.update.ReverseNonequilibriumShearFlow`` (#2405).
+* Add ``hoomd.md.update.ReverseNonequilibriumShearFlow`` (#2405, #2413) .
 * Add the ``central`` parameter to ``hoomd.md.pair.aniso.ALJ`` to allow omission of the center-center interaction (#2409).
 * Add ``hoomd.mesh.Mesh.orient`` function that orients the triangulation (#2414).
 

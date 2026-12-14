@@ -15,9 +15,10 @@ def test_before_attaching(slab_direction, flow_direction):
     filt = hoomd.filter.All()
     ramp = hoomd.variant.Ramp(0.0, 0.1e8, 0, int(1e8))
     n_slabs = 20
-    mpf = hoomd.md.update.ReversePerturbationFlow(
-        filt, ramp, slab_direction, flow_direction, n_slabs
-    )
+    with pytest.warns(DeprecationWarning):
+        mpf = hoomd.md.update.ReversePerturbationFlow(
+            filt, ramp, slab_direction, flow_direction, n_slabs
+        )
 
     assert mpf.filter == filt
     assert mpf.flow_target == ramp
@@ -39,9 +40,10 @@ def test_after_attaching(
     filt = hoomd.filter.All()
     ramp = hoomd.variant.Ramp(0.0, 0.1e8, 0, int(1e8))
     n_slabs = 20
-    mpf = hoomd.md.update.ReversePerturbationFlow(
-        filt, ramp, slab_direction, flow_direction, n_slabs
-    )
+    with pytest.warns(DeprecationWarning):
+        mpf = hoomd.md.update.ReversePerturbationFlow(
+            filt, ramp, slab_direction, flow_direction, n_slabs
+        )
 
     nve = hoomd.md.methods.ConstantVolume(filter=hoomd.filter.All())
     sim = simulation_factory(two_particle_snapshot_factory())
