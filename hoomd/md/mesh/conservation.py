@@ -171,7 +171,7 @@ class Volume(MeshConservationPotential):
         U(r) = k \frac{( V(r) - V_0 )^2}{2 \cdot V_0}
 
     Note:
-        `Volume` requires an oriented mesh. Use `hoomd.mesh.orient` to make sure
+        `Volume` requires an oriented mesh. Use `hoomd.mesh.Mesh.orient` to make sure
          the triangulation is oriented.
 
     .. rubric:: Example:

@@ -105,7 +105,7 @@ class Helfrich(MeshPotential):
     to the shared bond of vertex :math:`i` and :math:`j`.
 
     Note:
-        `Helfrich` requires an oriented mesh. Use `hoomd.mesh.orient` to make sure
+        `Helfrich` requires an oriented mesh. Use `hoomd.mesh.Mesh.orient` to make sure
          the triangulation is oriented.
 
     See Also:
