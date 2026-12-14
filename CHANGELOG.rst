@@ -10,6 +10,7 @@ Next release
 *Added*
 
 * Make Helfrich mesh potential MPI executable (#2392).
+* Add ``hoomd.md.update.ReverseNonequilibriumShearFlow`` (#2405).
 * Add the ``central`` parameter to ``hoomd.md.pair.aniso.ALJ`` to allow omission of the center-center interaction (#2409).
 
 *Changed*
@@ -18,6 +19,8 @@ Next release
 * ``hoomd.md.pair.aniso.ALJ`` no longer rescales the central interaction by orientation when ``alpha`` is even, so the central force is now consistent with the energy (#2409).
 
 *Deprecated*
+
+* ``hoomd.md.update.ReversePerturbationFlow`` (#2405).
 
 *Removed*
 

@@ -19,7 +19,7 @@ if (ENABLE_GPU)
         _scale_compiler_position
     )
 
-    if(_result EQUAL 0 AND NOT _position EQUAL -1)
+    if(_result EQUAL 0 AND NOT _scale_compiler_position EQUAL -1)
         set(_HOOMD_FOUND_SCALE TRUE)
         find_package_message(_hoomd_scale "Found SCALE: ${CMAKE_CUDA_COMPILER} (version ${CMAKE_CUDA_COMPILER_VERSION})" "[${CMAKE_CUDA_COMPILER}][${CMAKE_CUDA_COMPILER_VERSION}]")
         set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} -Wno-cuda-implicit-real-arch")
