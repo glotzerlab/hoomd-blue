@@ -153,8 +153,7 @@ class Mesh(_HOOMDBaseObject):
                 warnings.warn(
                     "Mesh triangulation is not consistently oriented: "
                     "Neighboring triangles must traverse their shared edge in "
-                    "opposite directions. Volume conservation potentials and "
-                    "Helfrich bending potentials might give wrong results.",
+                    "opposite directions.",
                     UserWarning,
                     stacklevel=stacklevel,
                 )
