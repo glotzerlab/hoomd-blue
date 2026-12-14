@@ -18,7 +18,7 @@ Next release
 
 * Convert all GPU kernels from HIP to CUDA (#2350).
 * ``hoomd.md.pair.aniso.ALJ`` no longer rescales the central interaction by orientation when ``alpha`` is even, so the central force is now consistent with the energy (#2409).
-* ``hoomd.md.mesh.conservation.Volume`` now requires a oriented mesh
+* ``hoomd.md.mesh.conservation.Volume`` and ``hoomd.md.mesh.bending.Helfrich`` now require a oriented mesh.
 
 *Deprecated*
 
