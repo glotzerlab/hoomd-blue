@@ -170,6 +170,10 @@ class Volume(MeshConservationPotential):
 
         U(r) = k \frac{( V(r) - V_0 )^2}{2 \cdot V_0}
 
+    Note:
+        `Volume` requires an oriented mesh. Use `hoomd.mesh.orient` to make sure
+         the triangulation is oriented.
+
     .. rubric:: Example:
 
     .. code-block:: python
@@ -178,7 +182,6 @@ class Volume(MeshConservationPotential):
         volume.params["mesh"] = dict(k=10.0, V0=100)
 
     {inherited}
-
 
     **Members defined in** `Volume`:
 

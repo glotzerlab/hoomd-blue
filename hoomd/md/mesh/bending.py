@@ -104,6 +104,10 @@ class Helfrich(MeshPotential):
     \text{cot}\theta_2)/2` and the angles :math:`\theta_1` and :math:`\theta_2` opposite
     to the shared bond of vertex :math:`i` and :math:`j`.
 
+    Note:
+        `Helfrich` requires an oriented mesh. Use `hoomd.mesh.orient` to make sure
+         the triangulation is oriented.
+
     See Also:
         * `Gompper and Kroll 1996 <https://doi.org/10.1051/jp1:1996246>`__
         * `Helfrich 1973 <https://doi.org/10.1515/znc-1973-11-1209>`__
