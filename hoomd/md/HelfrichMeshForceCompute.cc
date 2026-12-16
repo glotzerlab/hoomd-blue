@@ -33,17 +33,17 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
     GPUArray<helfrich_param_t> params(m_pdata->getNTypes(), m_exec_conf);
     m_params.swap(params);
 
-    // allocate memory for the per-type normal vectors
+    // allocate memory for the per-particle sigma_dash vectors
     GPUArray<Scalar3> tmp_sigma_dash(m_pdata->getMaxN(), m_exec_conf);
 
     m_sigma_dash.swap(tmp_sigma_dash);
 
-    // allocate memory for the per-type normal vectors
+    // allocate memory for the per-particle normal vectors
     GPUArray<Scalar4> tmp_normal(m_pdata->getMaxN(), m_exec_conf);
 
     m_normal.swap(tmp_normal);
 
-    // allocate memory for the per-type normal vectors
+    // allocate memory for the per-particle sigmas
     GPUArray<Scalar> tmp_sigma(m_pdata->getMaxN(), m_exec_conf);
 
     m_sigma.swap(tmp_sigma);
@@ -142,7 +142,7 @@ pybind11::object HelfrichMeshForceCompute::getCurvaturesPython()
 
     m_mesh_data->getMeshBondData()->getGPUTableIndexer();
 
-    // sort energies by particle tag
+    // sort curvatures by particle tag
     sortLocalTags();
     std::vector<double> local_curvature;
     local_curvature.reserve(m_pdata->getN());

@@ -3,7 +3,6 @@
 
 #include "HelfrichMeshParameters.h"
 #include "MeshForceCompute.h"
-#include "hoomd/PythonLocalDataAccess.h"
 
 #include <memory>
 
@@ -64,9 +63,9 @@ class PYBIND11_EXPORT HelfrichMeshForceCompute : public MeshForceCompute
         }
 #endif
 
-    /** Get per particle energies
+    /** Get per particle mean curvatures
 
-        @returns a Numpy array with per-particle energies in increasing tag order.
+        @returns a Numpy array with per-particle mean curvatures in increasing tag order.
     */
     pybind11::object getCurvaturesPython();
 
@@ -79,10 +78,10 @@ class PYBIND11_EXPORT HelfrichMeshForceCompute : public MeshForceCompute
     //! Always compute the normals in precomputeParameter()
     bool m_force_normals = false;
 
-    //! sum of the distances weighted by the bending angle over all neighbors
+    //! sum of the vectors weighted by the bending angle over all neighbors
     GPUArray<Scalar3> m_sigma_dash;
 
-    //! sum of the vectors weighted by the bending angle over all neighbors
+    //! sum of the distances weighted by the bending angle over all neighbors
     GPUArray<Scalar> m_sigma;
 
     //! normal vector at each vertex

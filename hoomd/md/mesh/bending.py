@@ -188,6 +188,10 @@ class Helfrich(MeshPotential):
     def curvatures(self):
         """(*N_particles*, ) `numpy.ndarray` of ``float``: \
         Mean curvature at each particle :math:`[\\mathrm{length^{-1}}]`.
+
+        Attention:
+            In MPI parallel execution, the array is available on rank 0 only.
+            `curvatures` is `None` on ranks >= 1.
         """
         self._cpp_obj.compute(self._simulation.timestep)
         return self._cpp_obj.getCurvatures()
