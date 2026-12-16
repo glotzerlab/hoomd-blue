@@ -27,6 +27,8 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
     {
     m_exec_conf->msg->notice(5) << "Constructing HelfrichMeshForceCompute" << endl;
 
+    checkMeshOrientation();
+
     // allocate the parameters
     GPUArray<helfrich_param_t> params(m_pdata->getNTypes(), m_exec_conf);
     m_params.swap(params);
@@ -61,10 +63,21 @@ HelfrichMeshForceCompute::~HelfrichMeshForceCompute()
     m_exec_conf->msg->notice(5) << "Destroying HelfrichMeshForceCompute" << endl;
     }
 
-/*! \param type Type of the particle to set parameters for
-    \param K Stiffness parameter for the force computation
+void HelfrichMeshForceCompute::checkMeshOrientation() const
+    {
+    if (!m_mesh_data->isOriented())
+        throw runtime_error("mesh.bending.Helfrich requires a consistently oriented mesh.");
+    }
 
-    Sets parameters for the potential of a particular angle type
+void HelfrichMeshForceCompute::compute(uint64_t timestep)
+    {
+    checkMeshOrientation();
+    ForceCompute::compute(timestep);
+    }
+
+/*! Set the Helfrich parameters for a particle type.
+    \param type Particle type index
+    \param params Bending stiffness and spontaneous mean curvature
 */
 void HelfrichMeshForceCompute::setParams(unsigned int type, const helfrich_param_t& params)
     {

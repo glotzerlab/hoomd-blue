@@ -13,12 +13,14 @@ Next release
 * Added an option to set a local spontaneous curvature to the Helfrich mesh potential (#2398).
 * Add ``hoomd.md.update.ReverseNonequilibriumShearFlow`` (#2405, #2413) .
 * Add the ``central`` parameter to ``hoomd.md.pair.aniso.ALJ`` to allow omission of the center-center interaction (#2409).
+* Add ``hoomd.mesh.Mesh.orient`` function that orients the triangulation (#2414).
 
 *Changed*
 
 * Convert all GPU kernels from HIP to CUDA (#2350).
 * Helfrich mesh potential is now defined per particle type and takes a local spontaneous curvature (#2398).
 * ``hoomd.md.pair.aniso.ALJ`` no longer rescales the central interaction by orientation when ``alpha`` is even, so the central force is now consistent with the energy (#2409).
+* ``hoomd.md.mesh.conservation.Volume`` and ``hoomd.md.mesh.bending.Helfrich`` now require a oriented mesh (#2414).
 
 *Deprecated*
 

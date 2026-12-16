@@ -630,6 +630,50 @@ def test_volume_ignore_type(simulation_factory, tetrahedron_snapshot_factory):
     np.testing.assert_allclose(mesh_potential.volume, [0.107227], rtol=1e-2, atol=1e-5)
 
 
+@pytest.mark.parametrize(
+    "mesh_potential_cls, potential_kwargs",
+    [
+        (hoomd.md.mesh.conservation.Volume, dict(k=1, V0=1)),
+        (hoomd.md.mesh.bending.Helfrich, dict(k=1)),
+    ],
+)
+@pytest.mark.parametrize("attach_before_edit", [False, True])
+def test_unoriented_mesh_error(
+    simulation_factory,
+    tetrahedron_snapshot_factory,
+    mesh_potential_cls,
+    potential_kwargs,
+    attach_before_edit,
+):
+    sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
+    mesh = hoomd.mesh.Mesh()
+    triangles = [[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
+    mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    mesh_potential = mesh_potential_cls(mesh)
+    mesh_potential.params.default = potential_kwargs
+
+    integrator = hoomd.md.Integrator(dt=0.005)
+
+    integrator.forces.append(mesh_potential)
+
+    langevin = hoomd.md.methods.Langevin(
+        kT=1, filter=hoomd.filter.All(), default_gamma=0.1
+    )
+    integrator.methods.append(langevin)
+    sim.operations.integrator = integrator
+
+    if attach_before_edit:
+        sim.run(0)
+
+    triangles[0] = [2, 0, 1]
+    with pytest.warns(UserWarning, match="not consistently oriented"):
+        mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    with pytest.raises(RuntimeError, match="requires a consistently oriented mesh"):
+        sim.run(0)
+
+
 def test_auto_detach_simulation(simulation_factory, tetrahedron_snapshot_factory):
     sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
     mesh = hoomd.mesh.Mesh()
