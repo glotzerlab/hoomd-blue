@@ -269,13 +269,13 @@ class Mesh(_HOOMDBaseObject):
         flip = [False] * n_tri
         visited = [False] * n_tri
         labels = [0] * n_tri
-        n_components = 0
+        first_triangles = []
         for idx in range(n_tri):
             if visited[idx]:
                 continue
             visited[idx] = True
-            labels[idx] = n_components
-            n_components += 1
+            labels[idx] = len(first_triangles)
+            first_triangles.append(idx)
             queue = deque([idx])
             while queue:
                 t = queue.popleft()
@@ -306,13 +306,16 @@ class Mesh(_HOOMDBaseObject):
             if triangles.max() >= len(positions):
                 raise ValueError("positions does not contain all mesh vertices.")
 
+            n_components = len(first_triangles)
             closed = (
                 np.bincount(labels, weights=on_boundary, minlength=n_components) == 0
             )
             oriented = triangles.copy()
             oriented[flip] = oriented[flip][:, [0, 2, 1]]
 
-            a, b, c = (positions[oriented[:, i]] for i in range(3))
+            # Use a nearby origin for each component to reduce cancellation.
+            origins = positions[triangles[first_triangles, 0]][labels]
+            a, b, c = (positions[oriented[:, i]] - origins for i in range(3))
             volumes = np.einsum("ij,ij->i", np.cross(c, b), a) / 6.0
             volumes = np.bincount(labels, weights=volumes, minlength=n_components)
 
