@@ -21,11 +21,14 @@ MeshDefinition::MeshDefinition() { }
 
 /*! \param sysdef Simulation system
  */
-MeshDefinition::MeshDefinition(std::shared_ptr<SystemDefinition> sysdef, unsigned int n_types)
+MeshDefinition::MeshDefinition(std::shared_ptr<SystemDefinition> sysdef,
+                               unsigned int n_types,
+                               bool is_oriented)
     : m_sysdef(sysdef), m_meshbond_data(std::shared_ptr<MeshBondData>(
                             new MeshBondData(m_sysdef->getParticleData(), n_types))),
       m_meshtriangle_data(
-          std::shared_ptr<TriangleData>(new TriangleData(m_sysdef->getParticleData(), n_types)))
+          std::shared_ptr<TriangleData>(new TriangleData(m_sysdef->getParticleData(), n_types))),
+      m_is_oriented(is_oriented)
 
     {
     // allocate the max number of neighbors per type allowed
@@ -126,10 +129,14 @@ void MeshDefinition::setTriangulationData(pybind11::dict triangulation)
         h_globalN.data[triangle_data.type_id[i]] += 1;
         }
 
-    m_meshtriangle_data = std::shared_ptr<TriangleData>(
-        new TriangleData(m_sysdef->getParticleData(), triangle_data));
-    m_meshbond_data = std::shared_ptr<MeshBondData>(
-        new MeshBondData(m_sysdef->getParticleData(), triangle_data));
+    m_meshtriangle_data
+        = std::make_shared<TriangleData>(m_sysdef->getParticleData(), triangle_data);
+    // Attached bond forces and neighbor lists retain references to the mesh bond data.
+    m_meshbond_data->initializeFromTriangleSnapshot(triangle_data);
+    m_meshbond_data->groupReorder();
+
+    if (m_has_neighborhood)
+        createMeshNeighborhood();
 
 #ifdef ENABLE_MPI
     if (m_sysdef->isDomainDecomposed())
@@ -233,6 +240,7 @@ void MeshDefinition::createMeshNeighborhood()
                 }
             }
         }
+    m_has_neighborhood = true;
     }
 
 namespace detail
@@ -241,7 +249,7 @@ void export_MeshDefinition(pybind11::module& m)
     {
     pybind11::class_<MeshDefinition, std::shared_ptr<MeshDefinition>>(m, "MeshDefinition")
         .def(pybind11::init<>())
-        .def(pybind11::init<std::shared_ptr<SystemDefinition>, unsigned int>())
+        .def(pybind11::init<std::shared_ptr<SystemDefinition>, unsigned int, bool>())
         .def("getMeshTriangleData", &MeshDefinition::getMeshTriangleData)
         .def("getMeshBondData", &MeshDefinition::getMeshBondData)
         .def("getNeighToTriag", &MeshDefinition::getNeighToTriag)
@@ -249,6 +257,8 @@ void export_MeshDefinition(pybind11::module& m)
         .def("getBondData", &MeshDefinition::getBondData)
         .def("setTypes", &MeshDefinition::setTypes)
         .def("getSize", &MeshDefinition::getSize)
+        .def("isOriented", &MeshDefinition::isOriented)
+        .def("setOriented", &MeshDefinition::setOriented)
         .def_property("triangulation",
                       &MeshDefinition::getTriangulationData,
                       &MeshDefinition::setTriangulationData)
