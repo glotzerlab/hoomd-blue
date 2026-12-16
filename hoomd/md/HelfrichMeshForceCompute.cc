@@ -678,9 +678,9 @@ void HelfrichMeshForceCompute::precomputeParameter()
 
         if (compute_normals)
             {
-            normal_abcd.x = 0.5 * (nac.y * nab.z - nac.z * nab.y + nab.y * nad.z - nab.z * nad.y);
-            normal_abcd.y = 0.5 * (nac.z * nab.x - nac.x * nab.z + nab.z * nad.x - nab.x * nad.z);
-            normal_abcd.z = 0.5 * (nac.x * nab.y - nac.y * nab.x + nab.x * nad.y - nab.y * nad.x);
+            normal_abcd.x = 0.5 * (dac.y * dab.z - dac.z * dab.y + dab.y * dad.z - dab.z * dad.y);
+            normal_abcd.y = 0.5 * (dac.z * dab.x - dac.x * dab.z + dab.z * dad.x - dab.x * dad.z);
+            normal_abcd.z = 0.5 * (dac.x * dab.y - dac.y * dab.x + dab.x * dad.y - dab.y * dad.x);
             }
 
         Scalar2 cinvs_accb = CosInvSinAngle(nac, nbc);
@@ -821,21 +821,21 @@ Scalar HelfrichMeshForceCompute::energyDiff(unsigned int idx_a,
 
     Scalar3 normal_cdb, normal_cda, normal_abc, normal_abd;
 
-    normal_abc.x = nac.y * nab.z - nac.z * nab.y;
-    normal_abc.y = nac.z * nab.x - nac.x * nab.z;
-    normal_abc.z = nac.x * nab.y - nac.y * nab.x;
+    normal_abc.x = dac.y * dab.z - dac.z * dab.y;
+    normal_abc.y = dac.z * dab.x - dac.x * dab.z;
+    normal_abc.z = dac.x * dab.y - dac.y * dab.x;
 
-    normal_abd.x = nab.y * nad.z - nab.z * nad.y;
-    normal_abd.y = nab.z * nad.x - nab.x * nad.z;
-    normal_abd.z = nab.x * nad.y - nab.y * nad.x;
+    normal_abd.x = dab.y * dad.z - dab.z * dad.y;
+    normal_abd.y = dab.z * dad.x - dab.x * dad.z;
+    normal_abd.z = dab.x * dad.y - dab.y * dad.x;
 
-    normal_cdb.x = ncd.y * nbc.z - ncd.z * nbc.y;
-    normal_cdb.y = ncd.z * nbc.x - ncd.x * nbc.z;
-    normal_cdb.z = ncd.x * nbc.y - ncd.y * nbc.x;
+    normal_cdb.x = dcd.y * dbc.z - dcd.z * dbc.y;
+    normal_cdb.y = dcd.z * dbc.x - dcd.x * dbc.z;
+    normal_cdb.z = dcd.x * dbc.y - dcd.y * dbc.x;
 
-    normal_cda.x = nac.y * ncd.z - nac.z * ncd.y;
-    normal_cda.y = nac.z * ncd.x - nac.x * ncd.z;
-    normal_cda.z = nac.x * ncd.y - nac.y * ncd.x;
+    normal_cda.x = dac.y * dcd.z - dac.z * dcd.y;
+    normal_cda.y = dac.z * dcd.x - dac.x * dcd.z;
+    normal_cda.z = dac.x * dcd.y - dac.y * dcd.x;
 
     Scalar2 cinvs_accb = CosInvSinAngle(nac, nbc);
     Scalar2 cinvs_addb = CosInvSinAngle(nad, nbd);
