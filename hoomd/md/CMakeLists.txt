@@ -136,6 +136,7 @@ set(_md_headers
     HarmonicDihedralForceCompute.h
     HarmonicImproperForceCompute.h
     HelfrichMeshForceCompute.h
+    HelfrichMeshParameters.h
     IntegrationMethodTwoStep.h
     IntegratorTwoStep.h
     LeesEdwardsBoxDeformer.h
