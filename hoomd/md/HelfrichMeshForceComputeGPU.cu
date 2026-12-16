@@ -274,6 +274,8 @@ __global__ void gpu_compute_helfrich_force_kernel(Scalar4* d_force,
     if (n_bonds == 0)
         {
         d_force[idx] = force;
+        for (unsigned int i = 0; i < 6; i++)
+            d_virial[i * virial_pitch + idx] = Scalar(0.0);
         return;
         }
 
