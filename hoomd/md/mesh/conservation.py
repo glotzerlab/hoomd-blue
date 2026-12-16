@@ -17,8 +17,20 @@ See Also:
 
     mesh = hoomd.mesh.Mesh()
     mesh.types = ["mesh"]
-    mesh.triangulation = dict(type_ids = [0,0,0,0],
-          triangles = [[0,1,2],[0,2,3],[0,1,3],[1,2,3]])
+    mesh.triangulation = dict(
+        type_ids=[0, 0, 0, 0],
+        triangles=[[0, 2, 1], [0, 3, 2], [0, 1, 3], [1, 2, 3]],
+    )
+    assert mesh.is_oriented
+
+    positions = numpy.array(
+        [
+            [0.1, 0.1, 0.1],
+            [1.1, 0.1, 0.1],
+            [0.1, 1.1, 0.1],
+            [0.1, 0.1, 1.1],
+        ]
+    )
 
     simulation = hoomd.Simulation(device=hoomd.device.CPU())
     snapshot = hoomd.Snapshot(simulation.device.communicator)
@@ -26,12 +38,7 @@ See Also:
         snapshot.configuration.box = [5, 5, 5, 0, 0, 0]
         snapshot.particles.N = 4
         snapshot.particles.types = ["A"]
-        snapshot.particles.position[:] = [
-            [0.1, 0.1, 0.1],
-            [1.1, 0.1, 0.1],
-            [0.1, 1.1, 0.1],
-            [0.1, 0.1, 1.1],
-        ]
+        snapshot.particles.position[:] = positions
     simulation.create_state_from_snapshot(snapshot)
 """
 
@@ -190,14 +197,23 @@ class Volume(MeshConservationPotential):
 
     .. rubric:: Example:
 
+    Pass the unwrapped vertex positions, indexed by particle tag, to select a
+    winding with positive signed volume.
+
     .. code-block:: python
 
+        mesh.orient(positions=positions)
         volume = hoomd.md.mesh.conservation.Volume(mesh)
         volume.params["mesh"] = dict(k=10.0, V0=100)
         simulation.operations.integrator = hoomd.md.Integrator(
             dt=0.005, forces=[volume]
         )
         simulation.run(0)
+
+    .. invisible-code-block: python
+
+        assert mesh.is_oriented
+        assert volume.volume[0] > 0
 
     {inherited}
 

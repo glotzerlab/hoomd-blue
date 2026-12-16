@@ -20,8 +20,11 @@ See Also:
 
     mesh = hoomd.mesh.Mesh()
     mesh.types = ["mesh"]
-    mesh.triangulation = dict(type_ids = [0,0,0,0],
-          triangles = [[0,1,2],[0,2,3],[0,1,3],[1,2,3]])
+    mesh.triangulation = dict(
+        type_ids=[0, 0, 0, 0],
+        triangles=[[0, 2, 1], [0, 3, 2], [0, 1, 3], [1, 2, 3]],
+    )
+    assert mesh.is_oriented
 
     simulation = hoomd.Simulation(device=hoomd.device.CPU())
     snapshot = hoomd.Snapshot(simulation.device.communicator)
