@@ -5,7 +5,7 @@
     \brief Defines the MeshDefinition class
  */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -61,7 +61,9 @@ class PYBIND11_EXPORT MeshDefinition
     //! Constructs a NULL MeshDefinition
     MeshDefinition();
     //! Constructs a MeshDefinition with a simply initialized ParticleData
-    MeshDefinition(std::shared_ptr<SystemDefinition> sysdef, unsigned int n_types);
+    MeshDefinition(std::shared_ptr<SystemDefinition> sysdef,
+                   unsigned int n_types,
+                   bool is_oriented);
 
     //! Access the mesh triangle data defined for the simulation
     std::shared_ptr<TriangleData> getMeshTriangleData()
@@ -117,6 +119,16 @@ class PYBIND11_EXPORT MeshDefinition
 
     void setTypes(pybind11::list types);
 
+    bool isOriented() const
+        {
+        return m_is_oriented;
+        }
+
+    void setOriented(bool is_oriented)
+        {
+        m_is_oriented = is_oriented;
+        }
+
     BondData::Snapshot getBondData();
 
     TriangleData::Snapshot getTriangleData();
@@ -137,12 +149,14 @@ class PYBIND11_EXPORT MeshDefinition
     std::shared_ptr<MeshBondData> m_meshbond_data;     //!< Bond data for the mesh
     std::shared_ptr<TriangleData> m_meshtriangle_data; //!< Triangle data for the mesh
                                                        //
-    GPUArray<uint2> m_neigh_to_bond;                   //!< triangle ids corresponding to bond
-    GPUArray<uint3> m_neigh_to_triag;                  //!< bond ids corresponding to triangle
-                                                       //
     GPUArray<unsigned int> m_trilist;                  //!< Triangle list data
     GPUArray<unsigned int> m_n_triangles;              //!< Number of triangles for each particle
     GPUArray<unsigned int> m_head_triangles; //!< start for triangles to read from the triangle list
+
+    bool m_is_oriented = true;                         //!< Triangulation is consistently oriented
+    bool m_has_neighborhood = false;  //!< Keep neighborhood tables in sync after first use
+    GPUArray<uint2> m_neigh_to_bond;  //!< triangle ids corresponding to bond
+    GPUArray<uint3> m_neigh_to_triag; //!< bond ids corresponding to triangle
     };
 
 namespace detail

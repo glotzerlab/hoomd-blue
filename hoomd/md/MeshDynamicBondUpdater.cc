@@ -36,10 +36,6 @@ MeshDynamicBondUpdater::MeshDynamicBondUpdater(std::shared_ptr<SystemDefinition>
 
     m_mesh->createMeshNeighborhood();
 
-    m_update_order.resize(m_mesh->getMeshBondData()->getN());
-
-    m_already_updated.resize(m_mesh->getMeshBondData()->getN());
-
     m_exec_conf->msg->notice(5) << "Constructing MeshDynamicBondUpdater" << endl;
     }
 
@@ -53,6 +49,13 @@ MeshDynamicBondUpdater::~MeshDynamicBondUpdater()
 */
 void MeshDynamicBondUpdater::update(uint64_t timestep)
     {
+    const unsigned int size = m_mesh->getMeshBondData()->getN();
+    if (size == 0)
+        return;
+
+    m_update_order.resize(size);
+    m_already_updated.resize(size);
+
     uint16_t seed = m_sysdef->getSeed();
 
     for (auto& force : m_forces)
@@ -95,9 +98,6 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
     ArrayHandle<typeval_t> h_typeval(m_mesh->getMeshBondData()->getTypeValArray(),
                                      access_location::host,
                                      access_mode::read);
-
-    // for each of the angles
-    const unsigned int size = (unsigned int)m_mesh->getMeshBondData()->getN();
 
     hoomd::RandomGenerator rng(
         hoomd::Seed(hoomd::RNGIdentifier::MeshDynamicBondUpdateOrder, timestep, seed),

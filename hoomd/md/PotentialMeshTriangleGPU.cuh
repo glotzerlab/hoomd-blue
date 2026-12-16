@@ -1,17 +1,17 @@
 // Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
-#include "hip/hip_runtime.h"
 #include "hoomd/HOOMDMath.h"
 #include "hoomd/Index1D.h"
 #include "hoomd/ParticleData.cuh"
 #include "hoomd/TextureTools.h"
+#include <cuda_runtime.h>
 
 #include "hoomd/BondedGroupData.cuh"
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #include "hoomd/WarpTools.cuh"
-#endif // __HIPCC__
+#endif // __NVCC__
 
 #include <assert.h>
 
@@ -30,11 +30,7 @@ namespace kernel
     {
 //! Maximum number of threads (width of a warp)
 // currently this is hardcoded, we should set it to the max of platforms
-#if defined(__HIP_PLATFORM_NVCC__)
 const int gpu_pair_force_max_tpp = 32;
-#elif defined(__HIP_PLATFORM_HCC__)
-const int gpu_pair_force_max_tpp = 64;
-#endif
 
 //! Wraps arguments to gpu_cgpf
 struct meshtriangle_args_t
@@ -55,7 +51,7 @@ struct meshtriangle_args_t
                         const unsigned int _ntypes,
                         const unsigned int _block_size,
                         const unsigned int _compute_virial,
-                        const hipDeviceProp_t& _devprop)
+                        const cudaDeviceProp& _devprop)
         : d_force(_d_force), d_virial(_d_virial), virial_pitch(_virial_pitch), N(_N), n_max(_n_max),
           d_pos(_d_pos), box(_box), d_n_neigh(_d_n_neigh), d_nlist(_d_nlist),
           d_head_list(_d_head_list), d_rcutsq(_d_rcutsq), size_neigh_list(_size_neigh_list),
@@ -78,10 +74,10 @@ struct meshtriangle_args_t
     const unsigned int ntypes;    //!< Number of particle types in the simulation
     const unsigned int block_size;     //!< Block size to execute
     const unsigned int compute_virial; //!< Flag to indicate if virials should be computed
-    const hipDeviceProp_t& devprop;    //!< CUDA device properties
+    const cudaDeviceProp& devprop;     //!< CUDA device properties
     };
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 
 //! Kernel for calculating bond forces
 /*! This kernel is called to calculate the bond forces on all N particles. Actual evaluation of the
@@ -131,7 +127,7 @@ gpu_compute_mesh_triangle_triangles_force_kernel(Scalar4* d_force,
 
     {
     // shared array for per bond type parameters
-    HIP_DYNAMIC_SHARED(char, s_data)
+    extern __shared__ char s_data[];
     typename evaluator::param_type* s_params = (typename evaluator::param_type*)(&s_data[0]);
 
     Scalar* s_rcutsq = (Scalar*)(&s_data[ntypes * sizeof(typename evaluator::param_type)]);
@@ -462,8 +458,8 @@ gpu_compute_mesh_triangle_triangles_force_kernel(Scalar4* d_force,
 
 template<typename T> int get_max_block_size(T func)
     {
-    hipFuncAttributes attr;
-    hipFuncGetAttributes(&attr, (const void*)func);
+    cudaFuncAttributes attr;
+    cudaFuncGetAttributes(&attr, (const void*)func);
     int max_threads = attr.maxThreadsPerBlock;
     // number of threads has to be multiple of warp size
     max_threads -= max_threads % gpu_pair_force_max_tpp;
@@ -503,8 +499,8 @@ struct MeshTriangleForceComputeKernel
                                                                  tpp,
                                                                  true>);
 
-            hipFuncAttributes attr;
-            hipFuncGetAttributes(
+            cudaFuncAttributes attr;
+            cudaFuncGetAttributes(
                 &attr,
                 reinterpret_cast<const void*>(
                     &gpu_compute_mesh_triangle_triangles_force_kernel<evaluator,
@@ -532,63 +528,57 @@ struct MeshTriangleForceComputeKernel
             unsigned int extra_shared_bytes = max_extra_bytes - available_bytes;
 
             block_size = block_size < max_block_size ? block_size : max_block_size;
-            dim3 grid(pair_args.N / (block_size / tpp) + 1, 1, 1);
+            const unsigned int num_blocks = pair_args.N / (block_size / tpp) + 1;
 
             if (enable_shared_cache)
                 {
-                hipLaunchKernelGGL((gpu_compute_mesh_triangle_triangles_force_kernel<evaluator,
-                                                                                     compute_virial,
-                                                                                     tpp,
-                                                                                     true>),
-                                   dim3(grid),
-                                   dim3(block_size),
-                                   param_shared_bytes + extra_shared_bytes,
-                                   0,
-                                   pair_args.d_force,
-                                   pair_args.d_virial,
-                                   pair_args.virial_pitch,
-                                   pair_args.N,
-                                   pair_args.d_pos,
-                                   pair_args.box,
-                                   pair_args.d_n_neigh,
-                                   pair_args.d_nlist,
-                                   pair_args.d_head_list,
-                                   pair_args.d_rcutsq,
-                                   pair_args.ntypes,
-                                   tlist,
-                                   tlist_idx,
-                                   tpos_list,
-                                   n_triangles_list,
-                                   d_params,
-                                   max_extra_bytes);
+                gpu_compute_mesh_triangle_triangles_force_kernel<evaluator,
+                                                                 compute_virial,
+                                                                 tpp,
+                                                                 true>
+                    <<<num_blocks, block_size, param_shared_bytes + extra_shared_bytes>>>(
+                        pair_args.d_force,
+                        pair_args.d_virial,
+                        pair_args.virial_pitch,
+                        pair_args.N,
+                        pair_args.d_pos,
+                        pair_args.box,
+                        pair_args.d_n_neigh,
+                        pair_args.d_nlist,
+                        pair_args.d_head_list,
+                        pair_args.d_rcutsq,
+                        pair_args.ntypes,
+                        tlist,
+                        tlist_idx,
+                        tpos_list,
+                        n_triangles_list,
+                        d_params,
+                        max_extra_bytes);
                 }
             else
                 {
-                hipLaunchKernelGGL((gpu_compute_mesh_triangle_triangles_force_kernel<evaluator,
-                                                                                     compute_virial,
-                                                                                     tpp,
-                                                                                     false>),
-                                   dim3(grid),
-                                   dim3(block_size),
-                                   param_shared_bytes + extra_shared_bytes,
-                                   0,
-                                   pair_args.d_force,
-                                   pair_args.d_virial,
-                                   pair_args.virial_pitch,
-                                   pair_args.N,
-                                   pair_args.d_pos,
-                                   pair_args.box,
-                                   pair_args.d_n_neigh,
-                                   pair_args.d_nlist,
-                                   pair_args.d_head_list,
-                                   pair_args.d_rcutsq,
-                                   pair_args.ntypes,
-                                   tlist,
-                                   tlist_idx,
-                                   tpos_list,
-                                   n_triangles_list,
-                                   d_params,
-                                   max_extra_bytes);
+                gpu_compute_mesh_triangle_triangles_force_kernel<evaluator,
+                                                                 compute_virial,
+                                                                 tpp,
+                                                                 false>
+                    <<<num_blocks, block_size, param_shared_bytes + extra_shared_bytes>>>(
+                        pair_args.d_force,
+                        pair_args.d_virial,
+                        pair_args.virial_pitch,
+                        pair_args.N,
+                        pair_args.d_pos,
+                        pair_args.box,
+                        pair_args.d_n_neigh,
+                        pair_args.d_nlist,
+                        pair_args.d_head_list,
+                        pair_args.d_rcutsq,
+                        pair_args.ntypes,
+                        tlist,
+                        tlist_idx,
+                        tpos_list,
+                        n_triangles_list,
+                        d_params,
+                        max_extra_bytes);
                 }
             }
         else
@@ -630,7 +620,7 @@ struct MeshTriangleForceComputeKernel<evaluator, compute_virial, 0>
     This is just a driver function for gpu_compute_bond_forces_kernel(), see it for details.
 */
 template<class evaluator>
-__attribute__((visibility("default"))) hipError_t
+__attribute__((visibility("default"))) cudaError_t
 gpu_compute_mesh_triangle_triangles_force(const kernel::meshtriangle_args_t& meshtriangle_args,
                                           const unsigned int threads_per_particle,
                                           const typename evaluator::param_type* d_params,
@@ -666,7 +656,7 @@ gpu_compute_mesh_triangle_triangles_force(const kernel::meshtriangle_args_t& mes
             tlist_idx,
             n_triangles_list);
 
-    return hipSuccess;
+    return cudaSuccess;
     }
 
 //! Kernel for calculating bond forces
@@ -1012,7 +1002,7 @@ gpu_compute_mesh_triangle_particles_force_kernel(Scalar4* d_force,
     }
 
 template<class evaluator>
-__attribute__((visibility("default"))) hipError_t
+__attribute__((visibility("default"))) cudaError_t
 gpu_compute_mesh_triangle_particles_force(const kernel::meshtriangle_args_t& meshtriangle_args,
                                           const typename evaluator::param_type* d_params,
                                           const unsigned int* d_tag,
@@ -1028,14 +1018,14 @@ gpu_compute_mesh_triangle_particles_force(const kernel::meshtriangle_args_t& mes
     assert(meshtriangle_args.block_size != 0);
 
     unsigned int max_block_size;
-    hipFuncAttributes attr;
+    cudaFuncAttributes attr;
     if (meshtriangle_args.compute_virial)
-        hipFuncGetAttributes(
+        cudaFuncGetAttributes(
             &attr,
             reinterpret_cast<const void*>(
                 &gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 1, true>));
     else
-        hipFuncGetAttributes(
+        cudaFuncGetAttributes(
             &attr,
             reinterpret_cast<const void*>(
                 &gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 0, true>));
@@ -1061,107 +1051,87 @@ gpu_compute_mesh_triangle_particles_force(const kernel::meshtriangle_args_t& mes
     if (enable_shared_cache)
         {
         if (meshtriangle_args.compute_virial)
-            hipLaunchKernelGGL(
-                (gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 1, true>),
-                grid,
-                threads,
-                shared_bytes,
-                0,
-                meshtriangle_args.d_force,
-                meshtriangle_args.d_virial,
-                meshtriangle_args.virial_pitch,
-                meshtriangle_args.N,
-                meshtriangle_args.d_pos,
-                meshtriangle_args.box,
-                meshtriangle_args.d_n_neigh,
-                meshtriangle_args.d_nlist,
-                meshtriangle_args.d_head_list,
-                meshtriangle_args.d_rcutsq,
-                meshtriangle_args.ntypes,
-                d_tag,
-                d_n_triang,
-                d_trianglist,
-                d_head_triang,
-                d_params);
+            gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 1, true>
+                <<<grid, threads, shared_bytes>>>(meshtriangle_args.d_force,
+                                                  meshtriangle_args.d_virial,
+                                                  meshtriangle_args.virial_pitch,
+                                                  meshtriangle_args.N,
+                                                  meshtriangle_args.d_pos,
+                                                  meshtriangle_args.box,
+                                                  meshtriangle_args.d_n_neigh,
+                                                  meshtriangle_args.d_nlist,
+                                                  meshtriangle_args.d_head_list,
+                                                  meshtriangle_args.d_rcutsq,
+                                                  meshtriangle_args.ntypes,
+                                                  d_tag,
+                                                  d_n_triang,
+                                                  d_trianglist,
+                                                  d_head_triang,
+                                                  d_params);
         else
-            hipLaunchKernelGGL(
-                (gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 0, true>),
-                grid,
-                threads,
-                shared_bytes,
-                0,
-                meshtriangle_args.d_force,
-                meshtriangle_args.d_virial,
-                meshtriangle_args.virial_pitch,
-                meshtriangle_args.N,
-                meshtriangle_args.d_pos,
-                meshtriangle_args.box,
-                meshtriangle_args.d_n_neigh,
-                meshtriangle_args.d_nlist,
-                meshtriangle_args.d_head_list,
-                meshtriangle_args.d_rcutsq,
-                meshtriangle_args.ntypes,
-                d_tag,
-                d_n_triang,
-                d_trianglist,
-                d_head_triang,
-                d_params);
+            gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 0, true>
+                <<<grid, threads, shared_bytes>>>(meshtriangle_args.d_force,
+                                                  meshtriangle_args.d_virial,
+                                                  meshtriangle_args.virial_pitch,
+                                                  meshtriangle_args.N,
+                                                  meshtriangle_args.d_pos,
+                                                  meshtriangle_args.box,
+                                                  meshtriangle_args.d_n_neigh,
+                                                  meshtriangle_args.d_nlist,
+                                                  meshtriangle_args.d_head_list,
+                                                  meshtriangle_args.d_rcutsq,
+                                                  meshtriangle_args.ntypes,
+                                                  d_tag,
+                                                  d_n_triang,
+                                                  d_trianglist,
+                                                  d_head_triang,
+                                                  d_params);
         }
     else
         {
         if (meshtriangle_args.compute_virial)
-            hipLaunchKernelGGL(
-                (gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 1, false>),
-                grid,
-                threads,
-                shared_bytes,
-                0,
-                meshtriangle_args.d_force,
-                meshtriangle_args.d_virial,
-                meshtriangle_args.virial_pitch,
-                meshtriangle_args.N,
-                meshtriangle_args.d_pos,
-                meshtriangle_args.box,
-                meshtriangle_args.d_n_neigh,
-                meshtriangle_args.d_nlist,
-                meshtriangle_args.d_head_list,
-                meshtriangle_args.d_rcutsq,
-                meshtriangle_args.ntypes,
-                d_tag,
-                d_n_triang,
-                d_trianglist,
-                d_head_triang,
-                d_params);
+            gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 1, false>
+                <<<grid, threads, shared_bytes>>>(meshtriangle_args.d_force,
+                                                  meshtriangle_args.d_virial,
+                                                  meshtriangle_args.virial_pitch,
+                                                  meshtriangle_args.N,
+                                                  meshtriangle_args.d_pos,
+                                                  meshtriangle_args.box,
+                                                  meshtriangle_args.d_n_neigh,
+                                                  meshtriangle_args.d_nlist,
+                                                  meshtriangle_args.d_head_list,
+                                                  meshtriangle_args.d_rcutsq,
+                                                  meshtriangle_args.ntypes,
+                                                  d_tag,
+                                                  d_n_triang,
+                                                  d_trianglist,
+                                                  d_head_triang,
+                                                  d_params);
         else
-            hipLaunchKernelGGL(
-                (gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 0, false>),
-                grid,
-                threads,
-                shared_bytes,
-                0,
-                meshtriangle_args.d_force,
-                meshtriangle_args.d_virial,
-                meshtriangle_args.virial_pitch,
-                meshtriangle_args.N,
-                meshtriangle_args.d_pos,
-                meshtriangle_args.box,
-                meshtriangle_args.d_n_neigh,
-                meshtriangle_args.d_nlist,
-                meshtriangle_args.d_head_list,
-                meshtriangle_args.d_rcutsq,
-                meshtriangle_args.ntypes,
-                d_tag,
-                d_n_triang,
-                d_trianglist,
-                d_head_triang,
-                d_params);
+            gpu_compute_mesh_triangle_particles_force_kernel<evaluator, 0, false>
+                <<<grid, threads, shared_bytes>>>(meshtriangle_args.d_force,
+                                                  meshtriangle_args.d_virial,
+                                                  meshtriangle_args.virial_pitch,
+                                                  meshtriangle_args.N,
+                                                  meshtriangle_args.d_pos,
+                                                  meshtriangle_args.box,
+                                                  meshtriangle_args.d_n_neigh,
+                                                  meshtriangle_args.d_nlist,
+                                                  meshtriangle_args.d_head_list,
+                                                  meshtriangle_args.d_rcutsq,
+                                                  meshtriangle_args.ntypes,
+                                                  d_tag,
+                                                  d_n_triang,
+                                                  d_trianglist,
+                                                  d_head_triang,
+                                                  d_params);
         }
 
-    return hipSuccess;
+    return cudaSuccess;
     }
 #else
 template<class evaluator>
-__attribute__((visibility("default"))) hipError_t
+__attribute__((visibility("default"))) cudaError_t
 gpu_compute_mesh_triangle_triangles_force(const kernel::meshtriangle_args_t& meshtriangle_args,
                                           const unsigned int threads_per_particle,
                                           const typename evaluator::param_type* d_params,
@@ -1171,7 +1141,7 @@ gpu_compute_mesh_triangle_triangles_force(const kernel::meshtriangle_args_t& mes
                                           const unsigned int* n_triangles_list);
 
 template<class evaluator>
-__attribute__((visibility("default"))) hipError_t
+__attribute__((visibility("default"))) cudaError_t
 gpu_compute_mesh_triangle_particles_force(const kernel::meshtriangle_args_t& meshtriangle_args,
                                           const typename evaluator::param_type* d_params,
                                           const unsigned int* d_tag,

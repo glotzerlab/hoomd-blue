@@ -4,7 +4,7 @@
 #ifndef __PAIR_EVALUATOR_DPDLJ_H__
 #define __PAIR_EVALUATOR_DPDLJ_H__
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
 #include <string>
 #endif
 
@@ -20,7 +20,7 @@
 // need to declare these class methods with __device__ qualifiers when building in nvcc
 // DEVICE is __host__ __device__ when included in nvcc and blank when included into the host
 // compiler
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #define DEVICE __device__
 #define HOSTDEVICE __host__ __device__
 #else
@@ -84,7 +84,7 @@ class EvaluatorPairDPDThermoLJ
 
         HOSTDEVICE void allocate_shared(char*& ptr, unsigned int& available_bytes) const { }
 
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
         //! Set CUDA memory hints
         void set_memory_hint() const
             {
@@ -92,7 +92,7 @@ class EvaluatorPairDPDThermoLJ
             }
 #endif
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
         param_type() : sigma_6(0), epsilon_x_4(0), gamma(0) { }
 
         param_type(pybind11::dict v, bool managed = false)
@@ -202,21 +202,14 @@ class EvaluatorPairDPDThermoLJ
 
     //! Evaluate the force and energy using the thermostat
     /*! \param force_divr Output parameter to write the computed total force divided by r.
-        \param force_divr_cons Output parameter to write the computed conservative force divided by
-       r. \param pair_eng Output parameter to write the computed pair energy \param energy_shift If
+        \param pair_eng Output parameter to write the computed pair energy \param energy_shift If
        true, the potential must be shifted so that V(r) is continuous at the cutoff \note There is
        no need to check if rsq < rcutsq in this method. Cutoff tests are performed in PotentialPair.
-
-        \note The conservative part \b only must be output to \a force_divr_cons so that the virial
-       may be computed correctly.
 
         \return True if they are evaluated or false if they are not because we are beyond the cutoff
     */
 
-    DEVICE bool evalForceEnergyThermo(Scalar& force_divr,
-                                      Scalar& force_divr_cons,
-                                      Scalar& pair_eng,
-                                      bool energy_shift)
+    DEVICE bool evalForceEnergyThermo(Scalar& force_divr, Scalar& pair_eng, bool energy_shift)
         {
         // compute the force divided by r in force_divr
         if (rsq < rcutsq && lj1 != 0)
@@ -250,7 +243,6 @@ class EvaluatorPairDPDThermoLJ
 
             // conservative lj
             force_divr = r2inv * r6inv * (Scalar(12.0) * lj1 * r6inv - Scalar(6.0) * lj2);
-            force_divr_cons = force_divr;
 
             //  Drag Term
             force_divr -= gamma * m_dot * (rinv - rcutinv) * (rinv - rcutinv);
@@ -285,7 +277,7 @@ class EvaluatorPairDPDThermoLJ
         return 0;
         }
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
     //! Get the name of this potential
     /*! \returns The potential name.
      */

@@ -19,7 +19,7 @@ namespace md
     {
 namespace kernel
     {
-template __attribute__((visibility("default"))) hipError_t
+template __attribute__((visibility("default"))) cudaError_t
 gpu_compute_mesh_triangle_triangles_force<EVALUATOR_CLASS>(
     const kernel::meshtriangle_args_t& meshtriangle_args,
     const unsigned int threads_per_particle,
@@ -29,7 +29,7 @@ gpu_compute_mesh_triangle_triangles_force<EVALUATOR_CLASS>(
     const Index2D tlist_idx,
     const unsigned int* n_triangles_list);
 
-template __attribute__((visibility("default"))) hipError_t
+template __attribute__((visibility("default"))) cudaError_t
 gpu_compute_mesh_triangle_particles_force<EVALUATOR_CLASS>(
     const kernel::meshtriangle_args_t& meshtriangle_args,
     const typename EVALUATOR_CLASS::param_type* d_params,

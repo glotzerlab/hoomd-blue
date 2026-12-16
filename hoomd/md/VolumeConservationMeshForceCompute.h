@@ -10,7 +10,7 @@
     \brief Declares a class for computing volume constraint forces
 */
 
-#ifdef __HIPCC__
+#ifdef __NVCC__
 #error This header cannot be compiled by nvcc
 #endif
 
@@ -39,6 +39,9 @@ class PYBIND11_EXPORT VolumeConservationMeshForceCompute : public MeshForceCompu
 
     //! Destructor
     virtual ~VolumeConservationMeshForceCompute();
+
+    //! Check the mesh orientation and compute forces when needed
+    void compute(uint64_t timestep) override;
 
     //! Set the parameters
     virtual void setParams(unsigned int type, const volume_conservation_param_t& params);
@@ -100,6 +103,9 @@ class PYBIND11_EXPORT VolumeConservationMeshForceCompute : public MeshForceCompu
                               unsigned int idx_c,
                               unsigned int idx_d,
                               unsigned int type_id) override;
+
+    private:
+    void checkMeshOrientation() const;
     };
 
 namespace detail

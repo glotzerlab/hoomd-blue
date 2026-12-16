@@ -9,7 +9,7 @@
 #define __COMMUNICATOR_GPU_H__
 
 #ifdef ENABLE_MPI
-#ifdef ENABLE_HIP
+#ifdef ENABLE_GPU
 
 #include "Communicator.h"
 
@@ -18,7 +18,7 @@
 #include "GPUFlags.h"
 #include "GPUVector.h"
 
-#ifndef __HIPCC__
+#ifndef __NVCC__
 #include <pybind11/pybind11.h>
 #endif
 
@@ -66,6 +66,13 @@ class PYBIND11_EXPORT CommunicatorGPU : public Communicator
      * \parm timestep The time step
      */
     virtual void updateNetForce(uint64_t timestep);
+
+    /*! Forward a per-particle array to the ghost copies
+     *
+     * \param data Array indexed like the particle data, with at least N + NGhosts entries.
+     *             Entries [0, N) are sent, entries [N, N + NGhosts) are overwritten.
+     */
+    virtual void updateGhostArray(GPUArray<Scalar4>& data);
     //@}
 
     //! Set maximum number of communication stages
@@ -231,6 +238,8 @@ class PYBIND11_EXPORT CommunicatorGPU : public Communicator
 
     GPUVector<Scalar4> m_netforce_ghost_sendbuf; //!< Send buffer for netforce
     GPUVector<Scalar4> m_netforce_ghost_recvbuf; //!< Recv buffer for netforce
+    GPUVector<Scalar4> m_array_ghost_sendbuf;    //!< Send buffer for updateGhostArray()
+    GPUVector<Scalar4> m_array_ghost_recvbuf;    //!< Recv buffer for updateGhostArray()
 
     GPUVector<Scalar4> m_nettorque_ghost_sendbuf; //!< Send buffer for nettorque
     GPUVector<Scalar4> m_nettorque_ghost_recvbuf; //!< Recv buffer for nettorque
@@ -267,7 +276,7 @@ class PYBIND11_EXPORT CommunicatorGPU : public Communicator
     std::vector<unsigned int> m_n_send_ghosts_tot; //!< Total number of sent ghosts per stage
     std::vector<unsigned int> m_n_recv_ghosts_tot; //!< Total number of received ghosts per stage
 
-    hipEvent_t m_event; //!< CUDA event for synchronization
+    cudaEvent_t m_event; //!< CUDA event for synchronization
 
     //! Helper function to allocate various buffers
     void allocateBuffers();
@@ -284,6 +293,6 @@ void export_CommunicatorGPU(pybind11::module& m);
 
     } // end namespace hoomd
 
-#endif // ENABLE_HIP
+#endif // ENABLE_GPU
 #endif // ENABLE_MPI
 #endif // __COMMUNICATOR_GPU_H

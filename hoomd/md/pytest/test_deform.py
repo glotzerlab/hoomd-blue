@@ -231,3 +231,46 @@ class TestLeesEdwardsBoxDeformer:
             # Confirm that unwrapped coordinates after and before are the same
             unwrapped_after = self._unwrap(positions_after, images_after, box_after)
             assert np.allclose(unwrapped_after, unwrapped_before)
+
+    def test_mpi_wrap(self, simulation_factory):
+        """Check particles are not wrapped by the global box during MPI simulation."""
+        snap = hoomd.Snapshot()
+        if snap.communicator.num_ranks != 2:
+            pytest.skip("requires 2 MPI ranks")
+
+        if snap.communicator.rank == 0:
+            snap.particles.N = 1
+            snap.particles.types = ["A"]
+            snap.configuration.box = [20, 20, 20, 0, 0, 0]
+            # set position of the particle close to the top face of the box
+            snap.particles.position[0] = [0, 0, 9.98]
+            # set velocity large enough to move it outside the box
+            snap.particles.velocity[0] = [0, 0, 10]
+
+        # create sim from snap
+        sim = simulation_factory(snap, domain_decomposition=(1, 1, 2))
+
+        # remove the default particle sorter, which forces a migration on the first step
+        sim.operations.tuners.clear()
+
+        # Set buffer to delay migration
+        # so the deformer sees particles outside the box
+        lj = md.pair.LJ(nlist=md.nlist.Cell(buffer=2), default_r_cut=1.0)
+        lj.params[("A", "A")] = dict(epsilon=0.0, sigma=1.0)
+
+        sim.operations.integrator = md.Integrator(
+            dt=0.005,
+            deformer=md.deform.LeesEdwardsBoxDeformer(shear_rate=0.01),
+            methods=[md.methods.ConstantVolume(filter=hoomd.filter.All())],
+            forces=[lj],
+        )
+
+        # first step: particle moves outside the box
+        # second step: deformer wraps
+        sim.run(2)
+
+        # Since migration has not occurred,
+        # check that the particle's unwrapped position is 9.98 + 2 * 0.05
+        with sim.state.cpu_local_snapshot as data:
+            z = np.array(data.particles.position[:, 2])
+            assert np.allclose(z, 10.08)
