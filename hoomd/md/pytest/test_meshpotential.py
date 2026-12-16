@@ -844,3 +844,51 @@ def test_helfrich_virials_with_non_mesh_particles(device, simulation_factory):
         if sim.device.communicator.rank == 0:
             assert np.any(virials[mesh_tags] != 0)
             np.testing.assert_array_equal(virials[non_mesh_tags], 0)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_helfrich_curvature_sign(
+    simulation_factory, tetrahedron_snapshot_factory, reverse
+):
+    d = 0.969
+    snap = tetrahedron_snapshot_factory(d=d, L=5)
+    sim = simulation_factory(snap)
+
+    positions = (
+        0.5
+        * d
+        * np.array(
+            [
+                [1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                [-1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                [0.0, 1.0, 1.0 / np.sqrt(2.0)],
+                [0.0, -1.0, 1.0 / np.sqrt(2.0)],
+            ]
+        )
+    )
+
+    mesh = hoomd.mesh.Mesh()
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(
+        type_ids=[0, 0, 0, 0], triangles=[[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
+    )
+    mesh.orient(positions=positions, reverse=reverse)
+
+    helfrich = hoomd.md.mesh.bending.Helfrich(mesh)
+    helfrich.params["A"] = dict(k=1.0, H0=0.0)
+    volume = hoomd.md.mesh.conservation.Volume(mesh)
+    volume.params["mesh"] = dict(k=0.0, V0=1.0)
+
+    integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich, volume])
+    sim.operations.integrator = integrator
+    sim.run(0)
+
+    curvatures = helfrich.curvatures
+
+    # A positive volume orientation gives a positive curvature on a convex mesh.
+    expected_sign = -1 if reverse else 1
+    assert np.sign(volume.volume[0]) == expected_sign
+    if sim.device.communicator.rank == 0:
+        np.testing.assert_allclose(
+            curvatures, expected_sign * 4 / (d * np.sqrt(6)), rtol=1e-5
+        )

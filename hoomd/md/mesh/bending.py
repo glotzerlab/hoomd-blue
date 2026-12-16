@@ -130,12 +130,24 @@ class Helfrich(MeshPotential):
     and :math:`\theta_2` opposite to the shared bond of vertex :math:`i`
     and :math:`j`. The sign factor :math:`s_i` is :math:`-1` when
     :math:`\boldsymbol{\sigma}'_i \cdot \mathbf{n}_i < 0` and :math:`+1`
-    otherwise, where :math:`\mathbf{n}_i` is the vertex normal.
+    otherwise, where the vertex normal :math:`\mathbf{n}_i` is a weighted sum of
+    the normals :math:`(\mathbf{r}_b - \mathbf{r}_a) \times (\mathbf{r}_c -
+    \mathbf{r}_a)` of the triangles :math:`(a, b, c)` adjacent to vertex
+    :math:`i`.
+
+    For a closed mesh oriented to a positive signed volume, the triangle normals
+    point outward and convex regions (such as a sphere) have a positive mean
+    curvature :math:`H_i > 0`. Reversing the orientation flips the sign of
+    :math:`H_i`, so choose the sign of :math:`H_0` to match the orientation of
+    the mesh.
 
     Note:
         `Helfrich` requires an oriented mesh. Use `hoomd.mesh.Mesh.orient` to make sure
-        the triangulation is oriented. The orientation determines the sign of the
-        local curvature. Take care when editing triangles directly.
+        the triangulation is oriented. ``mesh.orient(positions)`` orients every closed
+        component to a positive volume (the same convention as
+        `hoomd.md.mesh.conservation.Volume`), and ``mesh.orient(positions,
+        reverse=True)`` selects the opposite sign of the curvature. Take care when
+        editing triangles directly.
 
     See Also:
         * `Gompper and Kroll 1996 <https://doi.org/10.1051/jp1:1996246>`__
