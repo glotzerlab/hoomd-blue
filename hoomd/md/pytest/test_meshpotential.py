@@ -834,7 +834,9 @@ def test_helfrich_virials_with_non_mesh_particles(device, simulation_factory):
     helfrich.params["B"] = dict(k=10.0, H0=0.0)
 
     integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich])
-    integrator.methods.append(hoomd.md.methods.ConstantVolume(filter=hoomd.filter.All()))
+    integrator.methods.append(
+        hoomd.md.methods.ConstantVolume(filter=hoomd.filter.All())
+    )
     sim.operations.integrator = integrator
 
     for _ in range(3):
