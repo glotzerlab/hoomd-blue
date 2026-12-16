@@ -193,7 +193,7 @@ class Volume(MeshConservationPotential):
 
     Note:
         `Volume` requires an oriented mesh. Use `hoomd.mesh.Mesh.orient` to make sure
-         the triangulation is oriented.
+         the triangulation is oriented. Take care when editing triangles directly.
 
     .. rubric:: Example:
 

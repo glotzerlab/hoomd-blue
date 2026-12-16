@@ -123,7 +123,7 @@ class Helfrich(MeshPotential):
 
     Note:
         `Helfrich` requires an oriented mesh. Use `hoomd.mesh.Mesh.orient` to make sure
-         the triangulation is oriented.
+         the triangulation is oriented. Take care when editing triangles directly.
 
     See Also:
         * `Gompper and Kroll 1996 <https://doi.org/10.1051/jp1:1996246>`__
