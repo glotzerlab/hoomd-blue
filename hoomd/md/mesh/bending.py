@@ -117,10 +117,10 @@ class Helfrich(MeshPotential):
     .. math::
 
         U(i) = \frac{1}{2} k \, \sigma_i \left( 2 H_i - 2 H_0 \right)^2
-        = \frac{k}{2 \sigma_i} \left( \left| \boldsymbol{\sigma}'_i \right|
+        = \frac{k}{2 \sigma_i} \left( s_i \left| \boldsymbol{\sigma}'_i \right|
         - 2 H_0 \sigma_i \right)^2
 
-    with the mean curvature :math:`H_i = \left| \boldsymbol{\sigma}'_i
+    with the signed mean curvature :math:`H_i = s_i \left| \boldsymbol{\sigma}'_i
     \right| / (2 \sigma_i)`, the vector :math:`\boldsymbol{\sigma}'_i
     = \sum_{j \in \mathrm{Neigh}(i)} \hat{\sigma}_{ij} (\mathbf{r}_i -
     \mathbf{r}_j)`, the area of the dual cell of vertex i
@@ -128,8 +128,9 @@ class Helfrich(MeshPotential):
     \hat{\sigma}_{ij} r_{ij}^2` and the weights :math:`\hat{\sigma}_{ij}
     = (\cot\theta_1 + \cot\theta_2)/2` with the angles :math:`\theta_1`
     and :math:`\theta_2` opposite to the shared bond of vertex :math:`i`
-    and :math:`j`. The sign of :math:`H_i` is defined with respect to
-    the vertex normal.
+    and :math:`j`. The sign factor :math:`s_i` is :math:`-1` when
+    :math:`\boldsymbol{\sigma}'_i \cdot \mathbf{n}_i < 0` and :math:`+1`
+    otherwise, where :math:`\mathbf{n}_i` is the vertex normal.
 
     Note:
         `Helfrich` requires an oriented mesh. Use `hoomd.mesh.Mesh.orient` to make sure
