@@ -30,12 +30,7 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
     {
     m_exec_conf->msg->notice(5) << "Constructing HelfrichMeshForceCompute" << endl;
 
-    if (!m_mesh_data->isOriented())
-        {
-        m_exec_conf->msg->error() << "mesh.bending.Helfrich: The used mesh is not oriented!"
-                                  << endl;
-        throw runtime_error("Error setting mesh for Helfrich");
-        }
+    checkMeshOrientation();
 
     // allocate the parameters
     GPUArray<Scalar> params(m_mesh_data->getMeshBondData()->getNTypes(), m_exec_conf);
@@ -64,6 +59,18 @@ HelfrichMeshForceCompute::HelfrichMeshForceCompute(std::shared_ptr<SystemDefinit
 HelfrichMeshForceCompute::~HelfrichMeshForceCompute()
     {
     m_exec_conf->msg->notice(5) << "Destroying HelfrichMeshForceCompute" << endl;
+    }
+
+void HelfrichMeshForceCompute::checkMeshOrientation() const
+    {
+    if (!m_mesh_data->isOriented())
+        throw runtime_error("mesh.bending.Helfrich requires a consistently oriented mesh.");
+    }
+
+void HelfrichMeshForceCompute::compute(uint64_t timestep)
+    {
+    checkMeshOrientation();
+    ForceCompute::compute(timestep);
     }
 
 /*! \param type Type of the angle to set parameters for

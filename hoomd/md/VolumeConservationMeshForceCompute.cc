@@ -29,12 +29,7 @@ VolumeConservationMeshForceCompute::VolumeConservationMeshForceCompute(
     {
     m_exec_conf->msg->notice(5) << "Constructing VolumeConservationMeshForceCompute" << endl;
 
-    if (!m_mesh_data->isOriented())
-        {
-        m_exec_conf->msg->error() << "mesh.conservation.Volume: The used mesh is not oriented!"
-                                  << endl;
-        throw runtime_error("Error setting mesh for VolumeConservationMeshForceCompute");
-        }
+    checkMeshOrientation();
 
     unsigned int n_types = m_mesh_data->getMeshTriangleData()->getNTypes();
 
@@ -51,6 +46,18 @@ VolumeConservationMeshForceCompute::VolumeConservationMeshForceCompute(
 VolumeConservationMeshForceCompute::~VolumeConservationMeshForceCompute()
     {
     m_exec_conf->msg->notice(5) << "Destroying VolumeConservationMeshForceCompute" << endl;
+    }
+
+void VolumeConservationMeshForceCompute::checkMeshOrientation() const
+    {
+    if (!m_mesh_data->isOriented())
+        throw runtime_error("mesh.conservation.Volume requires a consistently oriented mesh.");
+    }
+
+void VolumeConservationMeshForceCompute::compute(uint64_t timestep)
+    {
+    checkMeshOrientation();
+    ForceCompute::compute(timestep);
     }
 
 /*! \param type Type of the angle to set parameters for
