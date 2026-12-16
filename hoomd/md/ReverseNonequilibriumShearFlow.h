@@ -143,8 +143,9 @@ ReverseNonequilibriumShearFlow<ParticleLoaderT>::ReverseNonequilibriumShearFlow(
     m_exec_conf->msg->notice(5) << "Constructing ReverseNonequilibriumShearFlow" << std::endl;
 
     m_pdata->getBoxChangeSignal()
-        .connect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
-                 &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(this);
+        .template connect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
+                          &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(
+            this);
 
     GPUArray<Scalar2> particles_staged(2 * m_num_swap, m_exec_conf);
     m_particles_staged.swap(particles_staged);
@@ -167,8 +168,9 @@ ReverseNonequilibriumShearFlow<ParticleLoaderT>::ReverseNonequilibriumShearFlow(
     m_exec_conf->msg->notice(5) << "Constructing ReverseNonequilibriumShearFlow" << std::endl;
 
     m_pdata->getBoxChangeSignal()
-        .connect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
-                 &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(this);
+        .template connect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
+                          &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(
+            this);
 
     GPUArray<Scalar2> particles_staged(2 * m_num_swap, m_exec_conf);
     m_particles_staged.swap(particles_staged);
@@ -179,8 +181,9 @@ ReverseNonequilibriumShearFlow<ParticleLoaderT>::~ReverseNonequilibriumShearFlow
     {
     m_exec_conf->msg->notice(5) << "Destroying ReverseNonequilibriumShearFlow" << std::endl;
     m_pdata->getBoxChangeSignal()
-        .disconnect<md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
-                    &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(this);
+        .template disconnect<
+            md::ReverseNonequilibriumShearFlow<ParticleLoaderT>,
+            &md::ReverseNonequilibriumShearFlow<ParticleLoaderT>::requestUpdateSlabs>(this);
     }
 
 /*!

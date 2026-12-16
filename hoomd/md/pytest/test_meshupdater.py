@@ -186,6 +186,44 @@ def test_updating(local_snapshot_factory, simulation_factory):
     assert np.array_equal(mesh.triangles, make_mesh(False))
 
 
+@pytest.mark.serial
+def test_replace_attached_triangulation(local_snapshot_factory, simulation_factory):
+    triangles = make_mesh()[:, [0, 2, 1]].copy()
+    full = dict(type_ids=[0] * len(triangles), triangles=triangles)
+    empty = dict(type_ids=[], triangles=np.empty((0, 3), dtype=int))
+    for edit in ("before_attach", "reverse_after_attach", "grow_after_attach"):
+        sim = simulation_factory(local_snapshot_factory())
+        mesh = hoomd.mesh.Mesh()
+        mesh.triangulation = empty if edit == "grow_after_attach" else full
+        if edit == "before_attach":
+            mesh.orient(reverse=True)
+
+        harmonic = hoomd.md.mesh.bond.Harmonic(mesh)
+        harmonic.params.default = dict(k=1, r0=1)
+        sim.operations.integrator = hoomd.md.Integrator(dt=0.01, forces=[harmonic])
+        sim.operations.updaters.append(
+            mesh.create_dynamical_bonding_updater(1, kT=0.001, forces=[harmonic])
+        )
+        sim.run(0)
+
+        if edit == "grow_after_attach":
+            mesh.triangulation = full
+        if edit != "before_attach":
+            mesh.orient(reverse=True)
+        sim.run(1)
+
+        # The updater flips the stretched bond back to its equilibrium length.
+        assert np.isclose(harmonic.energy, 0)
+        if edit == "before_attach":
+            expected = mesh.triangles.copy()
+        else:
+            np.testing.assert_array_equal(mesh.triangles, expected)
+        if edit == "grow_after_attach":
+            mesh.triangulation = empty
+            sim.run(1)
+            assert mesh.size == 0
+
+
 _harmonic_arg_list = [(hoomd.md.mesh.bond.Harmonic, dict(k=30.0, r0=1.0))]
 _FENE_arg_list = [
     (

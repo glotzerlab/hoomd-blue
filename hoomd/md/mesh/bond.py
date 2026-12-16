@@ -44,7 +44,7 @@ and similarly for virials.
     mesh = hoomd.mesh.Mesh()
     mesh.types = ["mesh"]
     mesh.triangulation = dict(type_ids = [0,0,0,0],
-          triangles = [[0,1,2],[0,2,3],[0,1,3],[1,2,3]])
+          triangles = [[0,1,2],[0,2,3],[0,3,1],[1,3,2]])
 """
 
 from hoomd.md.mesh.potential import MeshPotential

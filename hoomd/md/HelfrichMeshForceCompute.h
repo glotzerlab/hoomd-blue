@@ -38,6 +38,9 @@ class PYBIND11_EXPORT HelfrichMeshForceCompute : public MeshForceCompute
     //! Destructor
     virtual ~HelfrichMeshForceCompute();
 
+    //! Check the mesh orientation and compute forces when needed
+    void compute(uint64_t timestep) override;
+
     //! Set the parameters
     virtual void setParams(unsigned int type, Scalar K);
 
@@ -110,6 +113,9 @@ class PYBIND11_EXPORT HelfrichMeshForceCompute : public MeshForceCompute
                               unsigned int idx_c,
                               unsigned int idx_d,
                               unsigned int type_id) override;
+
+    private:
+    void checkMeshOrientation() const;
     };
 
 namespace detail

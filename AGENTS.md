@@ -155,9 +155,10 @@ requires a pybind11 property `foo` on the C++ class; a `TypeParameter` named `fo
 methods `getFooBar`/`setFooBar`. Lists of operations (e.g. `integrator.forces`) are `SyncedList`s.
 Subclasses implement `_attach_hook` to construct `_cpp_obj`, typically picking
 `getattr(self._ext_module, self._cpp_class_name)` on a `hoomd.device.CPU` and the same name plus
-`"GPU"` otherwise. All operations must be picklable; add `__setstate__` defaults when
-adding new parameters so that older pickles load. Some operations are implemented in Python through
-`hoomd.custom._InternalAction` (see `hoomd/write/table.py`).
+`"GPU"` otherwise. Some operations are implemented in Python through `hoomd.custom._InternalAction`
+(see `hoomd/write/table.py`). All operations should be picklable when possible to allow the use of
+Python's multiprocessing environment. The pickle format does not need to remain stable. Users don't
+write pickled objects to disk.
 
 **Zero-copy access.** `state.cpu_local_snapshot`/`gpu_local_snapshot` and force
 `cpu_local_force_arrays`/`gpu_local_force_arrays` expose C++ buffers to numpy/cupy through
