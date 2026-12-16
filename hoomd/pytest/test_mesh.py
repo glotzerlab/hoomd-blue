@@ -303,7 +303,7 @@ def test_orient_attached(simulation_factory, mesh_snapshot_factory):
 
 def test_orient_via_positions():
     non_oriented_tetrahedron = numpy.array([[1, 2, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
-    tetrahedron = numpy.array([[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
+    tetrahedron = numpy.array([[1, 0, 2], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
     tetrahedron_positions = 0.5 * numpy.array(
         [
             [1.0, 0.0, -1.0 / numpy.sqrt(2.0)],
@@ -312,7 +312,8 @@ def test_orient_via_positions():
             [0.0, -1.0, 1.0 / numpy.sqrt(2.0)],
         ]
     )
-    mesh = _make_mesh(tetrahedron)
+    mesh = _make_mesh(non_oriented_tetrahedron)
+    assert not mesh.is_oriented
     volume_orig = _volume(non_oriented_tetrahedron, tetrahedron_positions)
 
     mesh.orient(positions=tetrahedron_positions)
