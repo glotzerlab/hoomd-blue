@@ -128,43 +128,59 @@ class Mesh(_HOOMDBaseObject):
             return None
         if len(triangulation["triangles"]) != len(triangulation["type_ids"]):
             raise ValueError("Number of type_ids do not match number of triangles.")
-        self._check_triangulation(triangulation["triangles"])
+        self._check_manifold(triangulation["triangles"])
         return triangulation
+
+    def _setattr_param(self, attr, value):
+        super()._setattr_param(attr, value)
+        if attr != "triangulation":
+            return
+
+        triangles = np.asarray(self._param_dict["triangulation"]["triangles"])
+        self._oriented = self._is_consistently_oriented(triangles)
+        if self._attached:
+            self._cpp_obj.setOriented(self._oriented)
+
+        if not self._oriented:
+            # stacklevel 3 points to the user code that set the triangulation:
+            # _setattr_param <- __setattr__ <- caller.
+            warnings.warn(
+                "Mesh triangulation is not consistently oriented: "
+                "Neighboring triangles must traverse their shared edge in "
+                "opposite directions.",
+                UserWarning,
+                stacklevel=3,
+            )
 
     def _label_bonds(self, bonds, n):
         bond_label = bonds[:, 0] * n + bonds[:, 1]
         _, inv, counts = np.unique(bond_label, return_inverse=True, return_counts=True)
         return inv, counts
 
-    def _check_triangulation(self, triangles, stacklevel=2):
-        oriented = True
-        if triangles.size > 0:
-            n = triangles.max() + 1
-            directed_bond = np.concatenate(
-                [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]
+    @staticmethod
+    def _directed_bonds(triangles):
+        return np.concatenate(
+            [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]
+        )
+
+    def _check_manifold(self, triangles):
+        if triangles.size == 0:
+            return
+        n = triangles.max() + 1
+        undirected_bond = np.sort(self._directed_bonds(triangles), axis=1)
+        _, counts = self._label_bonds(undirected_bond, n)
+        if (counts > 2).any():
+            raise ValueError(
+                f"Mesh triangulation has {np.count_nonzero(counts > 2)} "
+                "non-manifold edges (shared by more than two triangles)."
             )
 
-            _, sbcounts = self._label_bonds(np.sort(directed_bond, axis=1), n)
-            if (sbcounts > 2).any():
-                raise ValueError(
-                    f"Mesh triangulation has {np.count_nonzero(sbcounts > 2)} "
-                    "non-manifold edges (shared by more than two triangles)."
-                )
-
-            dbinv, dbcounts = self._label_bonds(directed_bond, n)
-            if (dbcounts[dbinv] > 1).any():
-                oriented = False
-                warnings.warn(
-                    "Mesh triangulation is not consistently oriented: "
-                    "Neighboring triangles must traverse their shared edge in "
-                    "opposite directions.",
-                    UserWarning,
-                    stacklevel=stacklevel,
-                )
-
-        self._oriented = oriented
-        if self._attached:
-            self._cpp_obj.setOriented(self._oriented)
+    def _is_consistently_oriented(self, triangles):
+        if triangles.size == 0:
+            return True
+        n = triangles.max() + 1
+        _, counts = self._label_bonds(self._directed_bonds(triangles), n)
+        return not (counts > 1).any()
 
     @log(category="sequence", requires_run=True)
     def type_ids(self):
