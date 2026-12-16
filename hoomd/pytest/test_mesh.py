@@ -262,7 +262,6 @@ def test_orient_disconnected_components():
     assert mesh.is_oriented
     assert _is_consistent(mesh.triangulation["triangles"])
 
-    print(mesh.triangulation["triangles"], not_oriented_triangles)
     assert numpy.array_equal(mesh.triangulation["triangles"], triangles)
 
     mesh.orient(reverse=True)
@@ -326,8 +325,6 @@ def test_orient_via_positions():
     assert numpy.array_equal(triangles, tetrahedron)
 
     mesh.orient(positions=tetrahedron_positions, reverse=True)
-
-    print(volume_new, volume_orig)
 
     triangles_flip = mesh.triangulation["triangles"]
     assert mesh.is_oriented
