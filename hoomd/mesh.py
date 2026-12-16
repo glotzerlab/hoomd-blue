@@ -63,6 +63,10 @@ class Mesh(_HOOMDBaseObject):
             ],
         )
 
+    .. invisible-code-block: python
+
+        assert mesh_obj.is_oriented
+
     .. py:attribute:: types
 
         Names of the triangle types.

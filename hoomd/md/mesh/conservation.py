@@ -13,12 +13,26 @@ See Also:
    See the documentation in `hoomd.mesh.Mesh` for more information on the
    initialization of the mesh object.
 
-.. invisible-code-block: python
+.. code-block:: python
 
     mesh = hoomd.mesh.Mesh()
     mesh.types = ["mesh"]
     mesh.triangulation = dict(type_ids = [0,0,0,0],
           triangles = [[0,1,2],[0,2,3],[0,1,3],[1,2,3]])
+
+    simulation = hoomd.Simulation(device=hoomd.device.CPU())
+    snapshot = hoomd.Snapshot(simulation.device.communicator)
+    if snapshot.communicator.rank == 0:
+        snapshot.configuration.box = [5, 5, 5, 0, 0, 0]
+        snapshot.particles.N = 4
+        snapshot.particles.types = ["A"]
+        snapshot.particles.position[:] = [
+            [0.1, 0.1, 0.1],
+            [1.1, 0.1, 0.1],
+            [0.1, 1.1, 0.1],
+            [0.1, 0.1, 1.1],
+        ]
+    simulation.create_state_from_snapshot(snapshot)
 """
 
 from hoomd.md.mesh.potential import MeshPotential, MeshConservationPotential
@@ -180,6 +194,10 @@ class Volume(MeshConservationPotential):
 
         volume = hoomd.md.mesh.conservation.Volume(mesh)
         volume.params["mesh"] = dict(k=10.0, V0=100)
+        simulation.operations.integrator = hoomd.md.Integrator(
+            dt=0.005, forces=[volume]
+        )
+        simulation.run(0)
 
     {inherited}
 
