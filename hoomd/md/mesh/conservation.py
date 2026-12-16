@@ -13,6 +13,8 @@ See Also:
    See the documentation in `hoomd.mesh.Mesh` for more information on the
    initialization of the mesh object.
 
+For example:
+
 .. code-block:: python
 
     mesh = hoomd.mesh.Mesh()
@@ -21,6 +23,9 @@ See Also:
         type_ids=[0, 0, 0, 0],
         triangles=[[0, 2, 1], [0, 3, 2], [0, 1, 3], [1, 2, 3]],
     )
+
+.. invisible-code-block: python
+
     assert mesh.is_oriented
 
     positions = numpy.array(
@@ -193,7 +198,7 @@ class Volume(MeshConservationPotential):
 
     Note:
         `Volume` requires an oriented mesh. Use `hoomd.mesh.Mesh.orient` to make sure
-         the triangulation is oriented. Take care when editing triangles directly.
+        the triangulation is oriented. Take care when editing triangles directly.
 
     .. rubric:: Example:
 
