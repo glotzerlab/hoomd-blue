@@ -129,10 +129,14 @@ void MeshDefinition::setTriangulationData(pybind11::dict triangulation)
         h_globalN.data[triangle_data.type_id[i]] += 1;
         }
 
-    m_meshtriangle_data = std::shared_ptr<TriangleData>(
-        new TriangleData(m_sysdef->getParticleData(), triangle_data));
-    m_meshbond_data = std::shared_ptr<MeshBondData>(
-        new MeshBondData(m_sysdef->getParticleData(), triangle_data));
+    m_meshtriangle_data
+        = std::make_shared<TriangleData>(m_sysdef->getParticleData(), triangle_data);
+    // Attached bond forces and neighbor lists retain references to the mesh bond data.
+    m_meshbond_data->initializeFromTriangleSnapshot(triangle_data);
+    m_meshbond_data->groupReorder();
+
+    if (m_has_neighborhood)
+        createMeshNeighborhood();
 
 #ifdef ENABLE_MPI
     if (m_sysdef->isDomainDecomposed())
@@ -236,6 +240,7 @@ void MeshDefinition::createMeshNeighborhood()
                 }
             }
         }
+    m_has_neighborhood = true;
     }
 
 namespace detail
