@@ -130,10 +130,15 @@ class Helfrich(MeshPotential):
     and :math:`\theta_2` opposite to the shared bond of vertex :math:`i`
     and :math:`j`. The sign factor :math:`s_i` is :math:`-1` when
     :math:`\boldsymbol{\sigma}'_i \cdot \mathbf{n}_i < 0` and :math:`+1`
-    otherwise, where the vertex normal :math:`\mathbf{n}_i` is a weighted sum of
-    the normals :math:`(\mathbf{r}_b - \mathbf{r}_a) \times (\mathbf{r}_c -
-    \mathbf{r}_a)` of the triangles :math:`(a, b, c)` adjacent to vertex
-    :math:`i`.
+    otherwise.
+
+    The vertex normal :math:`\mathbf{n}_i` sums contributions from edges
+    incident to :math:`i` that are shared by two triangles. Each edge contributes
+    the average of its two triangle normals. For a triangle :math:`(a, b, c)`,
+    the normal is :math:`(\mathbf{r}_c - \mathbf{r}_a) \times
+    (\mathbf{r}_b - \mathbf{r}_a)` and has a magnitude equal to twice the area
+    of the triangle. On a closed mesh, this counts each triangle adjacent to
+    :math:`i` once.
 
     For a closed mesh oriented to a positive signed volume, the triangle normals
     point outward and convex regions (such as a sphere) have a positive mean
