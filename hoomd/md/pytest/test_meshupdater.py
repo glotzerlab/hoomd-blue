@@ -306,15 +306,14 @@ def test_reduce_energy_one_peak(
 
 
 _flip_potential_arg_list = (
-    _TriangleAreaConservation_arg_list
-    + _BendingRigidity_arg_list
-    + _Helfrich_arg_list
+    _TriangleAreaConservation_arg_list + _BendingRigidity_arg_list + _Helfrich_arg_list
 )
 _flip_cases = [
     (cls, kwargs, noise, seed)
     for cls, kwargs in _flip_potential_arg_list
-    for seed, noise in [[1,0.1], [2,0.3], [3,0.4]]
-] 
+    for seed, noise in [[1, 0.1], [2, 0.3], [3, 0.4]]
+]
+
 
 @pytest.mark.parametrize(
     "mesh_potential_cls, potential_kwargs, noise, seed", _flip_cases
