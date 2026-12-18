@@ -63,6 +63,7 @@ class TestGeometryFiller:
         assert filler.density == 5.0
         assert isinstance(filler.kT, hoomd.variant.Constant)
         assert filler.kT(0) == 1.0
+        assert filler.num_classify_trials == 0
 
         sim = simulation_factory(snap)
         filler._attach(sim)
@@ -71,18 +72,25 @@ class TestGeometryFiller:
         assert filler.density == 5.0
         assert isinstance(filler.kT, hoomd.variant.Constant)
         assert filler.kT(0) == 1.0
+        assert filler.num_classify_trials == 0
 
         filler.density = 3.0
         filler.kT = hoomd.variant.Ramp(2.0, 1.0, 0, 10)
+        filler.num_classify_trials = 20
         assert filler.geometry is geom
         assert filler.type == "A"
         assert filler.density == 3.0
         assert isinstance(filler.kT, hoomd.variant.Ramp)
         assert filler.kT(0) == 2.0
+        assert filler.num_classify_trials == 20
 
     def test_run(self, simulation_factory, snap, cls, init_args):
         filler = hoomd.mpcd.fill.GeometryFiller(
-            type="A", density=5.0, kT=1.0, geometry=cls(**init_args)
+            type="A",
+            density=5.0,
+            kT=1.0,
+            geometry=cls(**init_args),
+            num_classify_trials=50,
         )
         sim = simulation_factory(snap)
         ig = hoomd.mpcd.Integrator(dt=0.1, virtual_particle_fillers=[filler])
