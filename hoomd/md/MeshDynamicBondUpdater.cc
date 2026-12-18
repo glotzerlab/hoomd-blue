@@ -9,7 +9,10 @@
 #include "hoomd/RNGIdentifiers.h"
 #include "hoomd/RandomNumbers.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <iostream>
+#include <unordered_map>
 
 #include <pybind11/stl_bind.h>
 PYBIND11_MAKE_OPAQUE(std::vector<std::shared_ptr<hoomd::md::MeshForceCompute>>);
@@ -54,7 +57,6 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
         return;
 
     m_update_order.resize(size);
-    m_already_updated.resize(size);
 
     uint16_t seed = m_sysdef->getSeed();
 
@@ -107,7 +109,6 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
     for (unsigned int i = 0; i < size; i++)
         {
         m_update_order[i] = i;
-        m_already_updated[i] = false;
         }
 
     for (unsigned int i = size - 1; i > 0; i--)
@@ -116,11 +117,11 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
         std::swap(m_update_order[i], m_update_order[j]);
         }
 
+    std::unordered_map<uint64_t, int> bond_change;
+
     for (unsigned int cur_bond = 0; cur_bond < size; cur_bond++)
         {
         unsigned int i = m_update_order[cur_bond];
-        if (m_already_updated[i])
-            continue;
 
         typename MeshBond::members_t& bond = h_bonds.data[i];
         assert(bond.tag[0] < m_pdata->getMaximumTag() + 1);
@@ -149,7 +150,7 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
             if (dcd.y > boxL.y || dcd.y < -boxL.y)
                 continue;
             dcd.z = h_pos.data[idx_c].z - h_pos.data[idx_d].z;
-            if (dcd.y > boxL.y || dcd.y < -boxL.y)
+            if (dcd.z > boxL.z || dcd.z < -boxL.z)
                 continue;
             }
 
@@ -170,7 +171,15 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
                 break;
             }
 
+	int n_bonds_cd = 0; 
         if (test_idx == idx_d)
+        	n_bonds_cd = 1;
+
+        auto change_it = bond_change.find(getBondPairKey(tag_c,tag_d));
+        if (change_it != bond_change.end())
+            n_bonds_cd += change_it->second;
+
+        if (n_bonds_cd > 0)
             continue;
 
         unsigned int tr_idx1 = h_neigh_bonds.data[i].x;
@@ -370,8 +379,8 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
             h_neigh_triags.data[tr_idx[1]].y = b_idx[1];
             h_neigh_triags.data[tr_idx[1]].z = b_idx[3];
 
-            for (unsigned int j = 0; j < 4; j++)
-                m_already_updated[b_idx[j]] = true;
+            bond_change[getBondPairKey(tag_a,tag_b)] -= 1;
+            bond_change[getBondPairKey(tag_c,tag_d)] += 1;
 
             for (auto& force : m_forces)
                 {

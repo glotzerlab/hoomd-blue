@@ -14,6 +14,7 @@
 #include "hoomd/Updater.h"
 #include "hoomd/Variant.h"
 
+#include <cstdint>
 #include <memory>
 #include <pybind11/pybind11.h>
 
@@ -66,11 +67,17 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
         };
 
     private:
+
+    /// Key of the unordered vertex pair (ta, tb)
+    uint64_t getBondPairKey(unsigned int ta, unsigned int tb) const
+    {
+    return (static_cast<uint64_t>(std::min(ta, tb)) << 32) | static_cast<uint64_t>(std::max(ta, tb));
+    };
+
     /// List of all the force computes
     std::vector<std::shared_ptr<MeshForceCompute>> m_forces;
     std::shared_ptr<MeshDefinition> m_mesh; //!< Active force to call rotationalDiffusion on
     std::vector<unsigned int> m_update_order;
-    std::vector<bool> m_already_updated;
     Scalar m_inv_kT;
     };
 
