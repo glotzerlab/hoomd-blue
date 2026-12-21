@@ -82,7 +82,7 @@ configured before running ``ctest``.
 pytest_ tests may also be executed with MPI with 2 ranks. pytest_ does not natively support
 MPI. Execute it with the provided wrapper script in the build directory::
 
-    mpirun -n 2 build/hoomd/hoomd/pytest/pytest-openmpi.sh -v -x build/hoomd
+    mpirun -n 2 build/hoomd/pytest/pytest-openmpi.sh -v -x build/hoomd
 
 The wrapper script displays the outout of rank 0 and redirects rank 1's output to a file. Inspect
 this file when a test fails on rank 1. This will result in an ``MPI_ABORT`` on rank 0 (assuming the
@@ -107,7 +107,7 @@ Longer running  tests do not execute by default. Run these with the ``--validate
 option to pytest::
 
     $ python3 -m pytest build/hoomd --validate -m validate
-    $ mpirun -n 2 hoomd/pytest/pytest-openmpi.sh build/hoomd -v -x -ra --validate -m validate
+    $ mpirun -n 2 build/hoomd/pytest/pytest-openmpi.sh build/hoomd -v -x -ra --validate -m validate
 
 .. note::
 

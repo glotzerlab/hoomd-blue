@@ -21,6 +21,7 @@ set(_md_sources
     CosineSqAngleForceCompute.cc
     CustomForceCompute.cc
     EvaluatorWalls.cc
+    export_ReverseNonequilibriumShearFlow.cc
     FIREEnergyMinimizer.cc
     ForceComposite.cc
     ForceDistanceConstraint.cc
@@ -137,6 +138,7 @@ set(_md_headers
     HarmonicDihedralForceCompute.h
     HarmonicImproperForceCompute.h
     HelfrichMeshForceCompute.h
+    HelfrichMeshParameters.h
     IntegrationMethodTwoStep.h
     IntegratorTwoStep.h
     LeesEdwardsBoxDeformer.h
@@ -170,6 +172,8 @@ set(_md_headers
     PeriodicImproperForceCompute.h
     PPPMForceCompute.h
     FrictionPair.h
+    ReverseNonequilibriumShearFlow.h
+    ReverseNonequilibriumShearFlowUtilities.h
     TableAngleForceCompute.h
     TableDihedralForceCompute.h
     TriangleAreaConservationMeshParameters.h
@@ -220,6 +224,7 @@ if (ENABLE_GPU)
         ComputeThermoHMAGPU.cu
         ConstantForceComputeGPU.cc
         ConstantForceComputeGPU.cu
+        export_ReverseNonequilibriumShearFlowGPU.cc
         CosineSqAngleForceComputeGPU.cc
         CosineSqAngleForceGPU.cu
         FIREEnergyMinimizerGPU.cc
@@ -254,6 +259,7 @@ if (ENABLE_GPU)
         PeriodicImproperForceGPU.cu
         PPPMForceComputeGPU.cc
         PPPMForceComputeGPU.cu
+        ReverseNonequilibriumShearFlowGPUKernel.cu
         FrictionPairFrictionLJBaseGPU.cc
         FrictionPairFrictionLJBaseGPUKernel.cu
         TableAngleForceComputeGPU.cc
@@ -342,6 +348,8 @@ if (ENABLE_GPU)
         PeriodicImproperForceGPU.cuh
         PPPMForceComputeGPU.h
         PPPMForceComputeGPU.cuh
+        ReverseNonequilibriumShearFlowGPU.h
+        ReverseNonequilibriumShearFlowGPU.cuh
         FrictionPairGPU.cuh
         FrictionPairGPU.h
         TableAngleForceComputeGPU.h

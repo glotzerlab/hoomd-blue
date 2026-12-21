@@ -43,12 +43,14 @@ _BendingRigidity_arg_list = [
     for val in zip(*_BendingRigidity_args.values())
 ]
 _Helfrich_args = {
-    "k": [1.0, 20.0, 100.0],
+    "k": [1.0, 20.0, 100.0, 1.0, 100.0],
+    "H0": [0.0, 0.0, 0.0, 1.685235, 2.0],
 }
 _Helfrich_arg_list = [
     (hoomd.md.mesh.bending.Helfrich, dict(zip(_Helfrich_args, val)))
     for val in zip(*_Helfrich_args.values())
 ]
+
 
 _AreaConservation_args = {
     "k": [1.0, 20.0, 100.0],
@@ -156,8 +158,39 @@ def get_mesh_potential_args_forces_and_energies():
         [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
     ]
     BendingRigidity_energies = [8, 40, 1200]
-    Helfrich_forces = [[[0.0, 0.0, 0.0]] * 4] * 3
-    Helfrich_energies = [9.237604, 184.752086, 923.760431]
+    Helfrich_forces = [
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ],
+        [
+            [-140.876624, 0.0, 99.614816],
+            [140.876624, 0.0, 99.614816],
+            [0.0, -140.876624, -99.614816],
+            [0.0, 140.876624, -99.614816],
+        ],
+    ]
+    Helfrich_energies = [9.237604, 184.752086, 923.760431, 0, 32.22625]
 
     AreaConservation_forces = [
         [
@@ -223,9 +256,6 @@ def get_mesh_potential_args_forces_and_energies():
                 BendingRigidity_energies[i],
             )
         )
-        Helfrich_args_and_vals.append(
-            (*_Helfrich_arg_list[i], Helfrich_forces[i], Helfrich_energies[i])
-        )
         AreaConservation_args_and_vals.append(
             (
                 *_AreaConservation_arg_list[i],
@@ -243,6 +273,10 @@ def get_mesh_potential_args_forces_and_energies():
         Volume_args_and_vals.append(
             (*_Volume_arg_list[i], Volume_forces[i], Volume_energies[i])
         )
+    for i in range(len(_Helfrich_arg_list)):
+        Helfrich_args_and_vals.append(
+            (*_Helfrich_arg_list[i], Helfrich_forces[i], Helfrich_energies[i])
+        )
     return (
         harmonic_args_and_vals
         + FENE_args_and_vals
@@ -255,12 +289,12 @@ def get_mesh_potential_args_forces_and_energies():
     )
 
 
-def _skip_if_helfrich_mpi(sim, pair_potential):
-    """Determines if the simulation is able to run this pair potential."""
-    if sim.device.communicator.num_ranks > 1 and issubclass(
-        pair_potential, hoomd.md.mesh.bending.Helfrich
-    ):
-        pytest.skip("Cannot run Helfrich with MPI")
+def _find_type_name(pair_potential):
+    """Determines if particle or mesh type has to be used."""
+    if issubclass(pair_potential, hoomd.md.mesh.bending.Helfrich):
+        return "A"
+    else:
+        return "mesh"
 
 
 @pytest.fixture(scope="session")
@@ -294,13 +328,15 @@ def tetrahedron_snapshot_factory(device):
     "mesh_potential_cls, potential_kwargs", get_mesh_potential_and_args()
 )
 def test_before_attaching(mesh_potential_cls, potential_kwargs):
+    type_name = _find_type_name(mesh_potential_cls)
+
     mesh = hoomd.mesh.Mesh()
     mesh_potential = mesh_potential_cls(mesh)
-    mesh_potential.params["mesh"] = potential_kwargs
+    mesh_potential.params[type_name] = potential_kwargs
 
     assert mesh is mesh_potential.mesh
     for key in potential_kwargs:
-        assert mesh_potential.params["mesh"][key] == pytest.approx(
+        assert mesh_potential.params[type_name][key] == pytest.approx(
             potential_kwargs[key], rel=1e-6
         )
 
@@ -326,10 +362,10 @@ def test_after_attaching(
     triangles = [[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
     mesh.triangulation = dict(type_ids=type_ids, triangles=triangles)
 
-    mesh_potential = mesh_potential_cls(mesh)
-    mesh_potential.params["mesh"] = potential_kwargs
+    type_name = _find_type_name(mesh_potential_cls)
 
-    _skip_if_helfrich_mpi(sim, mesh_potential_cls)
+    mesh_potential = mesh_potential_cls(mesh)
+    mesh_potential.params[type_name] = potential_kwargs
 
     integrator = hoomd.md.Integrator(dt=0.005)
 
@@ -344,7 +380,7 @@ def test_after_attaching(
 
     sim.run(0)
     for key in potential_kwargs:
-        assert mesh_potential.params["mesh"][key] == pytest.approx(
+        assert mesh_potential.params[type_name][key] == pytest.approx(
             potential_kwargs[key], rel=1e-6
         )
 
@@ -362,7 +398,7 @@ def test_multiple_types(
     mesh_potential_cls,
     potential_kwargs,
 ):
-    snap = tetrahedron_snapshot_factory(d=0.969, L=5)
+    snap = tetrahedron_snapshot_factory(d=0.969, L=5, particle_types=["A", "B"])
     sim = simulation_factory(snap)
 
     mesh = hoomd.mesh.Mesh()
@@ -373,8 +409,6 @@ def test_multiple_types(
 
     mesh_potential = mesh_potential_cls(mesh)
     mesh_potential.params.default = potential_kwargs
-
-    _skip_if_helfrich_mpi(sim, mesh_potential_cls)
 
     integrator = hoomd.md.Integrator(dt=0.005)
 
@@ -387,13 +421,17 @@ def test_multiple_types(
     sim.operations.integrator = integrator
 
     sim.run(0)
-    for key in potential_kwargs:
-        assert mesh_potential.params["mesh"][key] == pytest.approx(
-            potential_kwargs[key], rel=1e-6
-        )
-        assert mesh_potential.params["patch"][key] == pytest.approx(
-            potential_kwargs[key], rel=1e-6
-        )
+
+    type_name = ["mesh", "patch"]
+
+    if issubclass(mesh_potential_cls, hoomd.md.mesh.bending.Helfrich):
+        type_name = ["A", "B"]
+
+    for tn in type_name:
+        for key in potential_kwargs:
+            assert mesh_potential.params[tn][key] == pytest.approx(
+                potential_kwargs[key], rel=1e-6
+            )
 
 
 def test_area(simulation_factory, tetrahedron_snapshot_factory):
@@ -510,10 +548,12 @@ def test_forces_and_energies(
     mesh.triangulation = dict(type_ids=type_ids, triangles=triangles)
 
     mesh_potential = mesh_potential_cls(mesh)
-    mesh_potential.params["mesh"] = potential_kwargs
-    mesh_potential.params["patch"] = potential_kwargs
 
-    _skip_if_helfrich_mpi(sim, mesh_potential_cls)
+    if issubclass(mesh_potential_cls, hoomd.md.mesh.bending.Helfrich):
+        mesh_potential.params["A"] = potential_kwargs
+    else:
+        mesh_potential.params["mesh"] = potential_kwargs
+        mesh_potential.params["patch"] = potential_kwargs
 
     integrator = hoomd.md.Integrator(dt=0.005)
 
@@ -590,6 +630,50 @@ def test_volume_ignore_type(simulation_factory, tetrahedron_snapshot_factory):
     np.testing.assert_allclose(mesh_potential.volume, [0.107227], rtol=1e-2, atol=1e-5)
 
 
+@pytest.mark.parametrize(
+    "mesh_potential_cls, potential_kwargs",
+    [
+        (hoomd.md.mesh.conservation.Volume, dict(k=1, V0=1)),
+        (hoomd.md.mesh.bending.Helfrich, dict(k=1)),
+    ],
+)
+@pytest.mark.parametrize("attach_before_edit", [False, True])
+def test_unoriented_mesh_error(
+    simulation_factory,
+    tetrahedron_snapshot_factory,
+    mesh_potential_cls,
+    potential_kwargs,
+    attach_before_edit,
+):
+    sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
+    mesh = hoomd.mesh.Mesh()
+    triangles = [[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
+    mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    mesh_potential = mesh_potential_cls(mesh)
+    mesh_potential.params.default = potential_kwargs
+
+    integrator = hoomd.md.Integrator(dt=0.005)
+
+    integrator.forces.append(mesh_potential)
+
+    langevin = hoomd.md.methods.Langevin(
+        kT=1, filter=hoomd.filter.All(), default_gamma=0.1
+    )
+    integrator.methods.append(langevin)
+    sim.operations.integrator = integrator
+
+    if attach_before_edit:
+        sim.run(0)
+
+    triangles[0] = [2, 0, 1]
+    with pytest.warns(UserWarning, match="not consistently oriented"):
+        mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    with pytest.raises(RuntimeError, match="requires a consistently oriented mesh"):
+        sim.run(0)
+
+
 def test_auto_detach_simulation(simulation_factory, tetrahedron_snapshot_factory):
     sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
     mesh = hoomd.mesh.Mesh()
@@ -617,21 +701,196 @@ def test_auto_detach_simulation(simulation_factory, tetrahedron_snapshot_factory
     assert mesh._cpp_obj is None
 
 
-def test_helfrich_mpi_error(simulation_factory, tetrahedron_snapshot_factory):
+def test_helfrich_curvatures(simulation_factory, tetrahedron_snapshot_factory):
     sim = simulation_factory(tetrahedron_snapshot_factory(d=0.969, L=5))
     mesh = hoomd.mesh.Mesh()
-    mesh.triangulation = dict(type_ids=[0, 0], triangles=[[0, 1, 2], [0, 2, 3]])
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(
+        type_ids=[0, 0, 0, 0], triangles=[[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
+    )
 
     helfrich = hoomd.md.mesh.bending.Helfrich(mesh)
-    helfrich.params["mesh"] = dict(k=1)
+    helfrich.params["A"] = dict(k=1.0, H0=0.0)
 
     integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich])
-
     integrator.methods.append(
         hoomd.md.methods.Langevin(kT=1, filter=hoomd.filter.All())
     )
     sim.operations.integrator = integrator
+    sim.run(0)
 
-    if sim.device.communicator.num_ranks > 1:
-        with pytest.raises(NotImplementedError):
-            sim.run(0)
+    mean_curvature = 4 / (0.969 * np.sqrt(6))
+    curvatures = helfrich.curvatures
+
+    # curvatures are gathered on the root rank, other ranks get None
+    if sim.device.communicator.rank == 0:
+        assert len(curvatures) == 4
+        np.testing.assert_allclose(curvatures, mean_curvature, rtol=1e-5)
+    else:
+        assert curvatures is None
+
+
+@pytest.mark.parametrize("H0", [0.0, 0.5])
+def test_helfrich_curvatures_with_non_mesh_particles(device, simulation_factory, H0):
+    d = 0.969
+
+    mesh_tags = [0, 2, 3, 5]
+    non_mesh_tags = [1, 4, 6]
+
+    snap = hoomd.Snapshot(device.communicator)
+    if snap.communicator.rank == 0:
+        snap.configuration.box = [5, 5, 5, 0, 0, 0]
+        snap.particles.N = 7
+        snap.particles.types = ["A", "B"]
+
+        tetrahedron = (
+            0.5
+            * d
+            * np.array(
+                [
+                    [1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                    [-1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                    [0.0, 1.0, 1.0 / np.sqrt(2.0)],
+                    [0.0, -1.0, 1.0 / np.sqrt(2.0)],
+                ]
+            )
+        )
+        others = np.array([[1.5, 1.5, 1.5], [-1.5, -1.5, 1.5], [1.5, -1.5, -1.5]])
+        snap.particles.position[mesh_tags] = tetrahedron
+        snap.particles.position[non_mesh_tags] = others
+        snap.particles.typeid[mesh_tags] = 0
+        snap.particles.typeid[non_mesh_tags] = 1
+
+    sim = simulation_factory(snap)
+
+    triangles = [[3, 2, 0], [0, 2, 5], [3, 0, 5], [2, 3, 5]]
+    mesh = hoomd.mesh.Mesh()
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    helfrich = hoomd.md.mesh.bending.Helfrich(mesh)
+    helfrich.params["A"] = dict(k=1.0, H0=H0)
+    helfrich.params["B"] = dict(k=1.0, H0=H0)
+
+    integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich])
+    integrator.methods.append(
+        hoomd.md.methods.Langevin(kT=1, filter=hoomd.filter.All())
+    )
+    sim.operations.integrator = integrator
+    sim.run(0)
+
+    curvatures = helfrich.curvatures
+
+    if sim.device.communicator.rank == 0:
+        expected = np.zeros(7)
+        expected[mesh_tags] = 4 / (d * np.sqrt(6))
+        assert len(curvatures) == 7
+        np.testing.assert_allclose(curvatures, expected, rtol=1e-5, atol=1e-12)
+    else:
+        assert curvatures is None
+
+
+def test_helfrich_virials_with_non_mesh_particles(device, simulation_factory):
+    d = 0.969
+
+    mesh_tags = [0, 2, 3, 5]
+    non_mesh_tags = [1, 4, 6]
+
+    snap = hoomd.Snapshot(device.communicator)
+    if snap.communicator.rank == 0:
+        snap.configuration.box = [5, 5, 5, 0, 0, 0]
+        snap.particles.N = 7
+        snap.particles.types = ["A", "B"]
+
+        # deformed tetrahedron to give non-zero forces and virials
+        tetrahedron = (
+            0.5
+            * d
+            * np.array(
+                [
+                    [1.3, 0.0, -0.8 / np.sqrt(2.0)],
+                    [-1.3, 0.0, -0.8 / np.sqrt(2.0)],
+                    [0.0, 1.0, 0.8 / np.sqrt(2.0)],
+                    [0.0, -1.0, 0.8 / np.sqrt(2.0)],
+                ]
+            )
+        )
+        others = np.array([[1.5, 1.5, 1.5], [-1.5, -1.5, 1.5], [1.5, -1.5, -1.5]])
+        snap.particles.position[mesh_tags] = tetrahedron
+        snap.particles.position[non_mesh_tags] = others
+        snap.particles.typeid[mesh_tags] = 0
+        snap.particles.typeid[non_mesh_tags] = 1
+
+    sim = simulation_factory(snap)
+    sim.always_compute_pressure = True
+
+    triangles = [[3, 2, 0], [0, 2, 5], [3, 0, 5], [2, 3, 5]]
+    mesh = hoomd.mesh.Mesh()
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(type_ids=[0, 0, 0, 0], triangles=triangles)
+
+    helfrich = hoomd.md.mesh.bending.Helfrich(mesh)
+    helfrich.params["A"] = dict(k=10.0, H0=0.0)
+    helfrich.params["B"] = dict(k=10.0, H0=0.0)
+
+    integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich])
+    integrator.methods.append(
+        hoomd.md.methods.ConstantVolume(filter=hoomd.filter.All())
+    )
+    sim.operations.integrator = integrator
+
+    for _ in range(3):
+        sim.run(1)
+        virials = helfrich.virials
+
+        if sim.device.communicator.rank == 0:
+            assert np.any(virials[mesh_tags] != 0)
+            np.testing.assert_array_equal(virials[non_mesh_tags], 0)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_helfrich_curvature_sign(
+    simulation_factory, tetrahedron_snapshot_factory, reverse
+):
+    d = 0.969
+    snap = tetrahedron_snapshot_factory(d=d, L=5)
+    sim = simulation_factory(snap)
+
+    positions = (
+        0.5
+        * d
+        * np.array(
+            [
+                [1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                [-1.0, 0.0, -1.0 / np.sqrt(2.0)],
+                [0.0, 1.0, 1.0 / np.sqrt(2.0)],
+                [0.0, -1.0, 1.0 / np.sqrt(2.0)],
+            ]
+        )
+    )
+
+    mesh = hoomd.mesh.Mesh()
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(
+        type_ids=[0, 0, 0, 0], triangles=[[2, 1, 0], [0, 1, 3], [2, 0, 3], [1, 2, 3]]
+    )
+    mesh.orient(positions=positions, reverse=reverse)
+
+    helfrich = hoomd.md.mesh.bending.Helfrich(mesh)
+    helfrich.params["A"] = dict(k=1.0, H0=0.0)
+    volume = hoomd.md.mesh.conservation.Volume(mesh)
+    volume.params["mesh"] = dict(k=0.0, V0=1.0)
+
+    integrator = hoomd.md.Integrator(dt=0.005, forces=[helfrich, volume])
+    sim.operations.integrator = integrator
+    sim.run(0)
+
+    curvatures = helfrich.curvatures
+
+    # A positive volume orientation gives a positive curvature on a convex mesh.
+    expected_sign = -1 if reverse else 1
+    assert np.sign(volume.volume[0]) == expected_sign
+    if sim.device.communicator.rank == 0:
+        np.testing.assert_allclose(
+            curvatures, expected_sign * 4 / (d * np.sqrt(6)), rtol=1e-5
+        )

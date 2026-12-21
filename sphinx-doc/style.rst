@@ -6,7 +6,7 @@ provide configuration files for linters (specified below) so that developers can
 automatically validate and format files.
 
 These tools are configured for use with `prek`_ in
-``.pre-commit-config.yaml``. Checks will run on pull requests.
+``prek.toml``. Checks will run on pull requests.
 Run checks manually with::
 
     prek --all-files
@@ -38,10 +38,11 @@ Tools
 Documentation
 ^^^^^^^^^^^^^
 
-Python code should be documented with docstrings and added to the Sphinx
-documentation index in ``doc/``. Docstrings should follow `Google style`_
-formatting for use in `Napoleon`_, with explicit Sphinx directives where necessary to obtain the
-proper formatting in the final HTML output.
+Python code should be documented with docstrings. List public classes and functions in the
+module's ``__all__``: the ``prek`` hook ``sphinx-doc/generate-toctree.py`` generates the Sphinx
+documentation index in ``sphinx-doc/hoomd/`` from ``__all__``. Docstrings should follow
+`Google style`_ formatting for use in `Napoleon`_, with explicit Sphinx directives where necessary
+to obtain the proper formatting in the final HTML output.
 
 .. _Google Style: https://www.sphinx-doc.org/en/master/usage/extensions/example_google.html#example-google
 .. _Napoleon: https://www.sphinx-doc.org/en/master/usage/extensions/napoleon.html
@@ -59,8 +60,8 @@ the module, use the fully qualified name (e.g. ``numpy.ndarray`` or
 Provide code examples for all classes, methods, properties, etc... as appropriate. To the best
 extent possible, structure the example so that a majority of users can copy and paste the example
 into their script and set parameters to values reasonable for a wide range of simulations.
-Add files with your examples in the Sybil configuration in ``conftest.py`` and Sybil will test
-them. Document examples in this format so Sybil will parse them::
+Sybil (configured in ``hoomd/conftest.py``) tests the examples in all Python files as part of the
+pytest suite. Document examples in this format so Sybil will parse them::
 
     .. rubric:: Example:
 

@@ -186,6 +186,44 @@ def test_updating(local_snapshot_factory, simulation_factory):
     assert np.array_equal(mesh.triangles, make_mesh(False))
 
 
+@pytest.mark.serial
+def test_replace_attached_triangulation(local_snapshot_factory, simulation_factory):
+    triangles = make_mesh()[:, [0, 2, 1]].copy()
+    full = dict(type_ids=[0] * len(triangles), triangles=triangles)
+    empty = dict(type_ids=[], triangles=np.empty((0, 3), dtype=int))
+    for edit in ("before_attach", "reverse_after_attach", "grow_after_attach"):
+        sim = simulation_factory(local_snapshot_factory())
+        mesh = hoomd.mesh.Mesh()
+        mesh.triangulation = empty if edit == "grow_after_attach" else full
+        if edit == "before_attach":
+            mesh.orient(reverse=True)
+
+        harmonic = hoomd.md.mesh.bond.Harmonic(mesh)
+        harmonic.params.default = dict(k=1, r0=1)
+        sim.operations.integrator = hoomd.md.Integrator(dt=0.01, forces=[harmonic])
+        sim.operations.updaters.append(
+            mesh.create_dynamical_bonding_updater(1, kT=0.001, forces=[harmonic])
+        )
+        sim.run(0)
+
+        if edit == "grow_after_attach":
+            mesh.triangulation = full
+        if edit != "before_attach":
+            mesh.orient(reverse=True)
+        sim.run(1)
+
+        # The updater flips the stretched bond back to its equilibrium length.
+        assert np.isclose(harmonic.energy, 0)
+        if edit == "before_attach":
+            expected = mesh.triangles.copy()
+        else:
+            np.testing.assert_array_equal(mesh.triangles, expected)
+        if edit == "grow_after_attach":
+            mesh.triangulation = empty
+            sim.run(1)
+            assert mesh.size == 0
+
+
 _harmonic_arg_list = [(hoomd.md.mesh.bond.Harmonic, dict(k=30.0, r0=1.0))]
 _FENE_arg_list = [
     (
@@ -197,7 +235,11 @@ _Tether_arg_list = [
     (hoomd.md.mesh.bond.Tether, dict(k_b=10, l_min=0.5, l_c1=0.9, l_c0=1.1, l_max=2.0))
 ]
 _BendingRigidity_arg_list = [(hoomd.md.mesh.bending.BendingRigidity, dict(k=300.0))]
-_Helfrich_arg_list = [(hoomd.md.mesh.bending.Helfrich, dict(k=100.0))]
+_Helfrich_arg_list = [
+    (hoomd.md.mesh.bending.Helfrich, dict(k=100.0)),
+    (hoomd.md.mesh.bending.Helfrich, dict(k=100.0, H0=0.5)),
+    (hoomd.md.mesh.bending.Helfrich, dict(k=2000.0, H0=-1)),
+]
 _AreaConservation_arg_list = [
     (hoomd.md.mesh.conservation.Area, dict(k=100.0, A0=8 * np.sqrt(3)))
 ]
@@ -221,7 +263,7 @@ def get_mesh_potential_and_args():
 @pytest.mark.parametrize(
     "mesh_potential_cls, potential_kwargs", get_mesh_potential_and_args()
 )
-def test_reduce_energy(
+def test_reduce_energy_one_peak(
     local_snapshot_factory, simulation_factory, mesh_potential_cls, potential_kwargs
 ):
     snap = local_snapshot_factory(d=0.5, L=20)
@@ -239,7 +281,10 @@ def test_reduce_energy(
     )
 
     mesh_potential = mesh_potential_cls(mesh)
-    mesh_potential.params["mesh"] = potential_kwargs
+    if issubclass(mesh_potential_cls, hoomd.md.mesh.bending.Helfrich):
+        mesh_potential.params["A"] = potential_kwargs
+    else:
+        mesh_potential.params["mesh"] = potential_kwargs
 
     integrator = hoomd.md.Integrator(dt=0.01)
     integrator.forces.append(mesh_potential)
@@ -258,6 +303,85 @@ def test_reduce_energy(
     sim.run(1)
 
     assert mesh_potential.energy <= energy
+
+
+_flip_potential_arg_list = (
+    _TriangleAreaConservation_arg_list + _BendingRigidity_arg_list + _Helfrich_arg_list
+)
+_flip_cases = [
+    (cls, kwargs, noise, seed)
+    for cls, kwargs in _flip_potential_arg_list
+    for seed, noise in [[1, 0.1], [2, 0.3], [3, 0.4]]
+]
+
+
+@pytest.mark.parametrize(
+    "mesh_potential_cls, potential_kwargs, noise, seed", _flip_cases
+)
+def test_reduce_energy_irregular_mesh(
+    local_snapshot_factory,
+    simulation_factory,
+    mesh_potential_cls,
+    potential_kwargs,
+    noise,
+    seed,
+):
+    snap = local_snapshot_factory(d=0.0, L=20)
+
+    if snap.communicator.rank == 0:
+        rng = np.random.default_rng(seed)
+        pos = snap.particles.position
+        pos[:, 2] += rng.normal(scale=noise, size=len(pos))
+        pos[:, :2] += rng.normal(scale=0.1 * noise, size=(len(pos), 2))
+        box = snap.configuration.box
+        pos[:, 0] -= box[0] * np.round(pos[:, 0] / box[0])
+        pos[:, 1] -= box[1] * np.round(pos[:, 1] / box[1])
+        snap.particles.position[:] = pos
+
+    sim = simulation_factory(snap)
+
+    if sim.device.communicator.num_ranks > 1:
+        pytest.skip("Cannot run MeshDynamicalBonding with MPI")
+
+    mesh_triangle = make_mesh()
+
+    mesh = hoomd.mesh.Mesh()
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(
+        type_ids=[0] * len(mesh_triangle), triangles=mesh_triangle
+    )
+
+    mesh_potential = mesh_potential_cls(mesh)
+    if issubclass(mesh_potential_cls, hoomd.md.mesh.bending.Helfrich):
+        mesh_potential.params["A"] = potential_kwargs
+    else:
+        mesh_potential.params["mesh"] = potential_kwargs
+
+    integrator = hoomd.md.Integrator(dt=0.0)
+    integrator.forces.append(mesh_potential)
+    sim.operations.integrator = integrator
+
+    sim.run(0)
+
+    mdb = hoomd.md.update.MeshDynamicalBonding(
+        hoomd.trigger.Periodic(1), mesh, kT=1e-9, forces=[mesh_potential]
+    )
+    sim.operations += mdb
+
+    previous = mesh.triangles.tolist()
+    flips = 0
+    for _ in range(15):
+        energy = mesh_potential.energy
+        sim.run(1)
+        assert mesh_potential.energy <= energy
+
+        current = mesh.triangles
+        # a flip changes the vertex sets of exactly two triangles
+        changed = [set(a) != set(b) for a, b in zip(previous, current)]
+        flips += sum(changed) // 2
+        previous = current
+
+    assert flips > 0
 
 
 def test_pickling(local_snapshot_factory, simulation_factory):
