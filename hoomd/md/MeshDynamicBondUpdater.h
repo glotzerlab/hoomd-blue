@@ -88,7 +88,7 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
         m_selection_fraction = selection_fraction;
         };
 
-    private:
+    protected:
     /// Key of the unordered vertex pair (ta, tb)
     uint64_t getBondPairKey(unsigned int ta, unsigned int tb) const
         {
