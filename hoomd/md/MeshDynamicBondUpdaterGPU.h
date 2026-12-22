@@ -43,8 +43,7 @@ class PYBIND11_EXPORT MeshDynamicBondUpdaterGPU : public MeshDynamicBondUpdater
     protected:
     GPUArray<unsigned int> m_claims;     //!< Number of selected bonds claiming each vertex tag
     GPUArray<unsigned int> m_selected;   //!< Nonzero if a bond is selected in the current round
-    GPUArray<unsigned int> m_candidates; //!< Nonzero if a bond is an independent, valid flip
-    GPUArray<Scalar> m_energy_diff;      //!< Energy difference of flipping each candidate
+    GPUArray<unsigned int> m_candidates; //!< Nonzero if a bond is a candidate or accepted
 
     std::shared_ptr<Autotuner<1>> m_tuner_select;    //!< Autotuner for the bond selection
     std::shared_ptr<Autotuner<1>> m_tuner_claim;     //!< Autotuner for claiming vertices
@@ -63,11 +62,11 @@ class PYBIND11_EXPORT MeshDynamicBondUpdaterGPU : public MeshDynamicBondUpdater
     //! Keep the selected bonds that are independent and can be flipped
     void findCandidates();
 
-    //! Sum the energy differences of all mesh potentials for the candidates
-    void computeEnergyDifferences();
+    //! Accept or reject the candidates on the host, returns the number of accepted flips
+    unsigned int acceptFlips(uint64_t timestep, unsigned int round);
 
-    //! Accept or reject the candidates and update the topology of the mesh
-    void flipBonds(uint64_t timestep, unsigned int round);
+    //! Update the topology of the mesh for the accepted bonds
+    void flipBonds();
     };
 
 namespace detail
