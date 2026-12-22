@@ -20,9 +20,13 @@ def test_before_attaching():
     assert mdb.kT == 1
     assert mdb.mesh == mesh
     assert mdb.forces == [mesh_potential1]
+    assert mdb.rounds_per_bond == 3
+    assert mdb.selection_fraction == 0.025
 
     mdb.trigger = hoomd.trigger.Periodic(100)
     mdb.kT = 0.5
+    mdb.rounds_per_bond = 5
+    mdb.selection_fraction = 0.1
     mdb.forces.append(mesh_potential2)
 
     tree = hoomd.md.nlist.Cell(buffer=0.5)
@@ -35,7 +39,21 @@ def test_before_attaching():
 
     assert mdb.trigger == hoomd.trigger.Periodic(100)
     assert mdb.kT == 0.5
+    assert mdb.rounds_per_bond == 5
+    assert mdb.selection_fraction == 0.1
     assert mdb.forces == [mesh_potential1, mesh_potential2]
+
+
+def test_create_dynamical_bonding_updater():
+    mesh = hoomd.mesh.Mesh()
+
+    mdb = mesh.create_dynamical_bonding_updater(
+        10, kT=1, rounds_per_bond=7, selection_fraction=0.2
+    )
+
+    assert mdb.mesh == mesh
+    assert mdb.rounds_per_bond == 7
+    assert mdb.selection_fraction == 0.2
 
 
 @pytest.fixture(scope="session")
@@ -117,7 +135,14 @@ def test_after_attaching(local_snapshot_factory, simulation_factory):
     mesh_potential2 = hoomd.md.mesh.conservation.TriangleArea(mesh)
     mesh_potential2.params.default = dict(k=100, A0=1)
 
-    mdb = hoomd.md.update.MeshDynamicalBonding(10, mesh, 1, forces=[mesh_potential1])
+    mdb = hoomd.md.update.MeshDynamicalBonding(
+        10,
+        mesh,
+        1,
+        rounds_per_bond=4,
+        selection_fraction=0.05,
+        forces=[mesh_potential1],
+    )
     sim.operations.updaters.append(mdb)
 
     sim.operations.integrator = hoomd.md.Integrator(dt=0.005)
@@ -130,11 +155,15 @@ def test_after_attaching(local_snapshot_factory, simulation_factory):
 
         assert mdb.trigger == hoomd.trigger.Periodic(10)
         assert mdb.kT == 1
+        assert mdb.rounds_per_bond == 4
+        assert mdb.selection_fraction == 0.05
         assert mdb.mesh == mesh
         assert mdb.forces == [mesh_potential1]
 
         mdb.trigger = hoomd.trigger.Periodic(100)
         mdb.kT = 0.5
+        mdb.rounds_per_bond = 2
+        mdb.selection_fraction = 0.5
         mdb.forces.append(mesh_potential2)
 
         with pytest.raises(hoomd.error.MutabilityError):
@@ -142,6 +171,8 @@ def test_after_attaching(local_snapshot_factory, simulation_factory):
 
         assert mdb.trigger == hoomd.trigger.Periodic(100)
         assert mdb.kT == 0.5
+        assert mdb.rounds_per_bond == 2
+        assert mdb.selection_fraction == 0.5
         assert mdb.forces == [mesh_potential1, mesh_potential2]
 
 
@@ -185,6 +216,68 @@ def test_updating(local_snapshot_factory, simulation_factory):
 
     assert np.array_equal(mesh.triangles, make_mesh(False))
 
+
+@pytest.mark.parametrize("selection_fraction", [1.0 / 192, 0.025, 0.05])
+def test_update_parameters(
+    local_snapshot_factory, simulation_factory, selection_fraction
+):
+    snap = local_snapshot_factory(d=0.0, L=20)
+    sim = simulation_factory(snap)
+
+    if sim.device.communicator.num_ranks > 1:
+        pytest.skip("Cannot run MeshDynamicalBonding with MPI")
+
+    mesh_triangle = make_mesh()
+
+    mesh = hoomd.mesh.Mesh()
+    mesh.types = ["mesh"]
+    mesh.triangulation = dict(
+        type_ids=[0] * len(mesh_triangle), triangles=mesh_triangle
+    )
+
+    harmonic = hoomd.md.mesh.bond.Harmonic(mesh)
+    harmonic.params.default = dict(k=1, r0=1)
+
+    integrator = hoomd.md.Integrator(dt=0.0)
+    integrator.forces.append(harmonic)
+    sim.operations.integrator = integrator
+
+    mdb = hoomd.md.update.MeshDynamicalBonding(
+        hoomd.trigger.Periodic(1),
+        mesh,
+        kT=0.001,
+        forces=[harmonic],
+        rounds_per_bond=20,
+        selection_fraction=selection_fraction,
+    )
+    sim.operations += mdb
+
+    # the stretched bond is flipped back
+    sim.run(5)
+    assert np.isclose(harmonic.energy, 0)
+    np.testing.assert_array_equal(mesh.triangles, make_mesh(False))
+
+
+@pytest.mark.parametrize(
+    "parameter, value",
+    [
+        ("rounds_per_bond", 0),
+        ("rounds_per_bond", -1),
+        ("rounds_per_bond", 1.5),
+        ("selection_fraction", 0.0),
+        ("selection_fraction", -0.2),
+        ("selection_fraction", 1.1),
+    ],
+)
+def test_invalid_parameters(parameter, value):
+    mesh = hoomd.mesh.Mesh()
+
+    with pytest.raises(hoomd.error.TypeConversionError):
+        hoomd.md.update.MeshDynamicalBonding(10, mesh, 1, **{parameter: value})
+
+    mdb = hoomd.md.update.MeshDynamicalBonding(10, mesh, 1)
+    with pytest.raises(hoomd.error.TypeConversionError):
+        setattr(mdb, parameter, value)
 
 @pytest.mark.serial
 def test_replace_attached_triangulation(local_snapshot_factory, simulation_factory):
@@ -395,6 +488,8 @@ def test_pickling(local_snapshot_factory, simulation_factory):
 
     mesh = hoomd.mesh.Mesh()
 
-    mdb = hoomd.md.update.MeshDynamicalBonding(1, mesh, kT=0.001)
+    mdb = hoomd.md.update.MeshDynamicalBonding(
+        1, mesh, kT=0.001, rounds_per_bond=2, selection_fraction=0.1
+    )
 
     hoomd.conftest.operation_pickling_check(mdb, sim)
