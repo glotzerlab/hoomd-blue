@@ -14,6 +14,7 @@
 #include "hoomd/Updater.h"
 #include "hoomd/Variant.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <pybind11/pybind11.h>
@@ -95,6 +96,16 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
         return (static_cast<uint64_t>(std::min(ta, tb)) << 32)
                | static_cast<uint64_t>(std::max(ta, tb));
         };
+
+    /// Collect the triangles, bonds and vertices around bond i that are involved in its flip
+    static bool findFlipNeighborhood(unsigned int i,
+                                     const typename MeshBond::members_t* h_bonds,
+                                     const typename Angle::members_t* h_triangles,
+                                     const uint2* h_neigh_bonds,
+                                     const uint3* h_neigh_triags,
+                                     std::array<unsigned int, 6>& tr_idx,
+                                     std::array<unsigned int, 4>& b_idx,
+                                     std::array<unsigned int, 8>& v_idx);
 
     /// List of all the force computes
     std::vector<std::shared_ptr<MeshForceCompute>> m_forces;

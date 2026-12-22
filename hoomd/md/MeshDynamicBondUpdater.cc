@@ -201,21 +201,6 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
             if (n_bonds_cd > 0)
                 continue;
 
-            unsigned int tr_idx1 = h_neigh_bonds.data[i].x;
-            unsigned int tr_idx2 = h_neigh_bonds.data[i].y;
-
-            typename Angle::members_t& triangleT = h_triangles.data[tr_idx1];
-
-            for (unsigned int j = 0; j < 3; j++)
-                {
-                if (triangleT.tag[j] == tag_d)
-                    {
-                    tr_idx1 = h_neigh_bonds.data[i].y;
-                    tr_idx2 = h_neigh_bonds.data[i].x;
-                    break;
-                    }
-                }
-
             unsigned int type_id = h_typeval.data[i].type;
 
             Scalar energyDifference = 0;
@@ -238,77 +223,20 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
             Scalar rand_number = uniform(rng);
             Scalar part_func = exp(-m_inv_kT * energyDifference);
 
-            std::vector<unsigned int> tr_idx(6);
-            std::vector<unsigned int> b_idx(4);
-            std::vector<unsigned int> v_idx(8);
+            std::array<unsigned int, 6> tr_idx;
+            std::array<unsigned int, 4> b_idx;
+            std::array<unsigned int, 8> v_idx;
 
             if (have_to_check_surrounding || part_func > rand_number)
                 {
-                v_idx[0] = tag_a;
-                v_idx[1] = tag_b;
-
-                tr_idx[0] = tr_idx1;
-                tr_idx[1] = tr_idx2;
-                v_idx[2] = tag_c;
-                v_idx[3] = tag_d;
-
-                unsigned int counter = 4;
-
-                bool check_tic = true;
-
-                for (unsigned int j = 0; j < 2 && check_tic; ++j)
-                    {
-                    unsigned int bic = h_neigh_triags.data[tr_idx[j]].x;
-                    unsigned int bic2 = h_neigh_triags.data[tr_idx[j]].y;
-                    if (bic == i)
-                        {
-                        bic = bic2;
-                        bic2 = h_neigh_triags.data[tr_idx[j]].z;
-                        }
-                    else
-                        {
-                        if (bic2 == i)
-                            bic2 = h_neigh_triags.data[tr_idx[j]].z;
-                        }
-                    if (h_bonds.data[bic].tag[0] == tag_a || h_bonds.data[bic].tag[1] == tag_a)
-                        {
-                        b_idx[2 * j] = bic;
-                        b_idx[2 * j + 1] = bic2;
-                        }
-                    else
-                        {
-                        b_idx[2 * j + 1] = bic;
-                        b_idx[2 * j] = bic2;
-                        }
-                    for (unsigned int k = 0; k < 2 && check_tic; ++k)
-                        {
-                        unsigned int tic = h_neigh_bonds.data[b_idx[2 * j + k]].x;
-                        if (tic == tr_idx[j])
-                            tic = h_neigh_bonds.data[b_idx[2 * j + k]].y;
-
-                        for (unsigned int kk = 2; kk < counter - 2 && check_tic; kk++)
-                            {
-                            if (tic == tr_idx[kk])
-                                check_tic = false;
-                            }
-
-                        if (check_tic)
-                            {
-                            unsigned int zaehler = 1;
-                            unsigned int nv_idx = h_triangles.data[tic].tag[0];
-                            while (nv_idx == v_idx[k] || nv_idx == v_idx[2 + j])
-                                {
-                                nv_idx = h_triangles.data[tic].tag[zaehler];
-                                zaehler++;
-                                }
-                            v_idx[counter] = nv_idx;
-                            tr_idx[counter - 2] = tic;
-                            counter++;
-                            }
-                        }
-                    }
-
-                if (!check_tic)
+                if (!findFlipNeighborhood(i,
+                                          h_bonds.data,
+                                          h_triangles.data,
+                                          h_neigh_bonds.data,
+                                          h_neigh_triags.data,
+                                          tr_idx,
+                                          b_idx,
+                                          v_idx))
                     continue;
 
                 if (have_to_check_surrounding)
@@ -417,6 +345,88 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
                 claims[bond.tag[k]] = 0;
             }
         }
+    }
+
+bool MeshDynamicBondUpdater::findFlipNeighborhood(unsigned int i,
+                                                  const typename MeshBond::members_t* h_bonds,
+                                                  const typename Angle::members_t* h_triangles,
+                                                  const uint2* h_neigh_bonds,
+                                                  const uint3* h_neigh_triags,
+                                                  std::array<unsigned int, 6>& tr_idx,
+                                                  std::array<unsigned int, 4>& b_idx,
+                                                  std::array<unsigned int, 8>& v_idx)
+    {
+    for (unsigned int k = 0; k < 4; k++)
+        v_idx[k] = h_bonds[i].tag[k];
+
+    const unsigned int tag_a = v_idx[0];
+    const unsigned int tag_d = v_idx[3];
+
+    // the first triangle is the one with vertex c
+    tr_idx[0] = h_neigh_bonds[i].x;
+    tr_idx[1] = h_neigh_bonds[i].y;
+    for (unsigned int j = 0; j < 3; j++)
+        {
+        if (h_triangles[h_neigh_bonds[i].x].tag[j] == tag_d)
+            {
+            tr_idx[0] = h_neigh_bonds[i].y;
+            tr_idx[1] = h_neigh_bonds[i].x;
+            break;
+            }
+        }
+
+    unsigned int counter = 4;
+    for (unsigned int j = 0; j < 2; ++j)
+        {
+        unsigned int bic = h_neigh_triags[tr_idx[j]].x;
+        unsigned int bic2 = h_neigh_triags[tr_idx[j]].y;
+        if (bic == i)
+            {
+            bic = bic2;
+            bic2 = h_neigh_triags[tr_idx[j]].z;
+            }
+        else if (bic2 == i)
+            {
+            bic2 = h_neigh_triags[tr_idx[j]].z;
+            }
+
+        if (h_bonds[bic].tag[0] == tag_a || h_bonds[bic].tag[1] == tag_a)
+            {
+            b_idx[2 * j] = bic;
+            b_idx[2 * j + 1] = bic2;
+            }
+        else
+            {
+            b_idx[2 * j + 1] = bic;
+            b_idx[2 * j] = bic2;
+            }
+
+        for (unsigned int k = 0; k < 2; ++k)
+            {
+            unsigned int tic = h_neigh_bonds[b_idx[2 * j + k]].x;
+            if (tic == tr_idx[j])
+                tic = h_neigh_bonds[b_idx[2 * j + k]].y;
+
+            for (unsigned int kk = 2; kk < counter - 2; kk++)
+                {
+                if (tic == tr_idx[kk])
+                    return false;
+                }
+
+            unsigned int vertex = 1;
+            unsigned int tag = h_triangles[tic].tag[0];
+            while (tag == v_idx[k] || tag == v_idx[2 + j])
+                {
+                tag = h_triangles[tic].tag[vertex];
+                vertex++;
+                }
+            v_idx[counter] = tag;
+            tr_idx[counter - 2] = tic;
+            counter++;
+            }
+        }
+
+    return true;
     }
 
 namespace detail
