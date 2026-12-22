@@ -209,8 +209,7 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
             for (auto& force : m_forces)
                 {
                 energyDifference += force->energyDiff(idx_a, idx_b, idx_c, idx_d, type_id);
-                if (force->checkSurrounding())
-                    have_to_check_surrounding = true;
+                have_to_check_surrounding |= force->checkSurrounding();
                 }
 
             // Initialize the RNG
