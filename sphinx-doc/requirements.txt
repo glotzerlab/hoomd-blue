@@ -24,7 +24,7 @@ charset-normalizer==3.5.2
     # via requests
 defusedxml==0.7.1
     # via nbconvert
-docutils==0.23
+docutils==0.23.1
     # via
     #   nbsphinx
     #   sphinx
