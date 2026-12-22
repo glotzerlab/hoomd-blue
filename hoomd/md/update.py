@@ -11,7 +11,11 @@
 
 from hoomd.md import _md
 import hoomd
-from hoomd.error import SimulationDefinitionError, MPINotAvailableError, TypeConversionError,
+from hoomd.error import (
+    SimulationDefinitionError,
+    MPINotAvailableError,
+    TypeConversionError,
+)
 from hoomd.operation import Updater
 from hoomd.data import syncedlist
 from hoomd.data.parameterdicts import ParameterDict
@@ -552,9 +556,9 @@ class MeshDynamicalBonding(Updater):
     bond) and drops all selected bonds that share a vertex of their two adjacent
     triangles with another selected bond. It then attempts to flip each of the
     remaining, independent bonds. The number of rounds is chosen such that each
-    bond is selected ``rounds_per_bond`` times on average. The probability of 
-    flipping an edge :math:`ij` between the common vertices :math:`i` and 
-    :math:`j` of triangles :math:`ijk` and :math:`jil` to an edge :math:`kl` 
+    bond is selected ``rounds_per_bond`` times on average. The probability of
+    flipping an edge :math:`ij` between the common vertices :math:`i` and
+    :math:`j` of triangles :math:`ijk` and :math:`jil` to an edge :math:`kl`
     between :math:`k` and :math:`l` is:
 
     .. math::
@@ -570,10 +574,9 @@ class MeshDynamicalBonding(Updater):
     considered.
 
     Note:
-	Because dropped bonds are not attempted, the number of flip attempts per 
-        bond is smaller than ``rounds_per_bond``. A larger ``selection_fraction`` 
+        Because dropped bonds are not attempted, the number of flip attempts per
+        bond is smaller than ``rounds_per_bond``. A larger ``selection_fraction``
         needs fewer rounds but drops more bonds.
-
 
     Tip:
         Use `hoomd.mesh.Mesh.create_dynamical_bonding_updater` to construct a

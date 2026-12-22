@@ -75,7 +75,7 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
 
     void setRPB(unsigned int rounds_per_bond)
         {
-        m_rounds_per_bond=rounds_per_bond;
+        m_rounds_per_bond = rounds_per_bond;
         };
 
     Scalar getSF()
@@ -89,12 +89,12 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
         };
 
     private:
-
     /// Key of the unordered vertex pair (ta, tb)
     uint64_t getBondPairKey(unsigned int ta, unsigned int tb) const
-    {
-    return (static_cast<uint64_t>(std::min(ta, tb)) << 32) | static_cast<uint64_t>(std::max(ta, tb));
-    };
+        {
+        return (static_cast<uint64_t>(std::min(ta, tb)) << 32)
+               | static_cast<uint64_t>(std::max(ta, tb));
+        };
 
     /// List of all the force computes
     std::vector<std::shared_ptr<MeshForceCompute>> m_forces;
