@@ -42,6 +42,8 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
     MeshDynamicBondUpdater(std::shared_ptr<SystemDefinition> sysdef,
                            std::shared_ptr<Trigger> trigger,
                            std::shared_ptr<MeshDefinition> mesh,
+                           unsigned int rounds_per_bond,
+                           Scalar selection_fraction,
                            Scalar T);
 
     /// Destructor
@@ -66,6 +68,26 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
         m_inv_kT = 1.0 / T;
         };
 
+    unsigned int getRPB()
+        {
+        return m_rounds_per_bond;
+        };
+
+    void setRPB(unsigned int rounds_per_bond)
+        {
+        m_rounds_per_bond=rounds_per_bond;
+        };
+
+    Scalar getSF()
+        {
+        return m_selection_fraction;
+        };
+
+    void setSF(Scalar selection_fraction)
+        {
+        m_selection_fraction = selection_fraction;
+        };
+
     private:
 
     /// Key of the unordered vertex pair (ta, tb)
@@ -78,8 +100,8 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
     std::vector<std::shared_ptr<MeshForceCompute>> m_forces;
     std::shared_ptr<MeshDefinition> m_mesh; //!< Active force to call rotationalDiffusion on
 
-    double m_selection_fraction = 0.025;
-    double m_rounds_per_bond = 3.0;
+    unsigned int m_rounds_per_bond;
+    Scalar m_selection_fraction;
     Scalar m_inv_kT;
     };
 

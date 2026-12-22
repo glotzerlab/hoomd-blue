@@ -11,11 +11,11 @@
 
 from hoomd.md import _md
 import hoomd
-from hoomd.error import SimulationDefinitionError, MPINotAvailableError
+from hoomd.error import SimulationDefinitionError, MPINotAvailableError, TypeConversionError,
 from hoomd.operation import Updater
 from hoomd.data import syncedlist
 from hoomd.data.parameterdicts import ParameterDict
-from hoomd.data.typeconverter import OnlyTypes, positive_real
+from hoomd.data.typeconverter import OnlyTypes, positive_int, positive_real
 from hoomd.logging import log
 from hoomd.mesh import Mesh
 from hoomd.md.mesh.potential import MeshPotential
@@ -522,6 +522,14 @@ class ActiveRotationalDiffusion(Updater):
         super()._setattr_param(attr, value)
 
 
+def _selection_fraction(number):
+    """Ensure that a value is in the interval (0, 1]."""
+    number = positive_real(number)
+    if number > 1:
+        raise TypeConversionError("Expected a number in the interval (0, 1].")
+    return number
+
+
 class MeshDynamicalBonding(Updater):
     r"""Dynamical bonding of the applied mesh that allows edge flips according to
     a Metropolic Monte Carlo algorithm.
@@ -532,14 +540,21 @@ class MeshDynamicalBonding(Updater):
         mesh (hoomd.mesh.Mesh): Mesh data structure.
         kT (float): Temperature of the simulation :math:`[\mathrm{energy}]`.
         forces (Sequence[hoomd.md.mesh.MeshPotential]): Sequence of mesh
-          potentials applied to the updater. The default value of ``None``
-          initializes an empty list.
+          potentials applied to the updater. The default is an empty list.
+        rounds_per_bond (int): Number of times each bond is selected on average
+          in one update.
+        selection_fraction (float): Fraction of the bonds selected in each round.
 
     `MeshDynamicalBonding` works directly with `hoomd.mesh.Mesh` to apply edge
-    flips between neighboring triangles in the mesh. At each step, the updater
-    attempts to flip each edge within the mesh in random order. The probability
-    of fliping an edge :math:`ij` between the common vertices :math:`i` and
-    :math:`j` of triangles :math:`ijk` and :math:`jil` to an edge :math:`kl`
+    flips between neighboring triangles in the mesh. Each time it is triggered,
+    the updater performs a number of rounds. In each round it selects a random
+    subset of ``selection_fraction`` times the number of bonds (at least one
+    bond) and drops all selected bonds that share a vertex of their two adjacent
+    triangles with another selected bond. It then attempts to flip each of the
+    remaining, independent bonds. The number of rounds is chosen such that each
+    bond is selected ``rounds_per_bond`` times on average. The probability of 
+    flipping an edge :math:`ij` between the common vertices :math:`i` and 
+    :math:`j` of triangles :math:`ijk` and :math:`jil` to an edge :math:`kl` 
     between :math:`k` and :math:`l` is:
 
     .. math::
@@ -553,6 +568,12 @@ class MeshDynamicalBonding(Updater):
     To obtain energies :math:`U(ij)` and :math:`U(kl)` for the corresponding edge
     configurations, only the mesh potentials attached to the updater are
     considered.
+
+    Note:
+	Because dropped bonds are not attempted, the number of flip attempts per 
+        bond is smaller than ``rounds_per_bond``. A larger ``selection_fraction`` 
+        needs fewer rounds but drops more bonds.
+
 
     Tip:
         Use `hoomd.mesh.Mesh.create_dynamical_bonding_updater` to construct a
@@ -569,7 +590,15 @@ class MeshDynamicalBonding(Updater):
     {inherited}
     """
 
-    def __init__(self, trigger, mesh, kT, forces=[]):
+    def __init__(
+        self,
+        trigger,
+        mesh,
+        kT,
+        forces=[],
+        rounds_per_bond=3,
+        selection_fraction=0.025,
+    ):
         # initialize base class
         super().__init__(trigger)
 
@@ -581,8 +610,13 @@ class MeshDynamicalBonding(Updater):
 
         param_dict = ParameterDict(
             kT=float(kT),
+            selection_fraction=OnlyTypes(float, preprocess=_selection_fraction),
+            rounds_per_bond=OnlyTypes(int, preprocess=positive_int),
             mesh=validate_mesh,
         )
+
+        param_dict["rounds_per_bond"] = rounds_per_bond
+        param_dict["selection_fraction"] = selection_fraction
 
         param_dict["mesh"] = mesh
         self._param_dict.update(param_dict)
@@ -604,6 +638,8 @@ class MeshDynamicalBonding(Updater):
                 self._simulation.state._cpp_sys_def,
                 self.trigger,
                 self.mesh._cpp_obj,
+                self.rounds_per_bond,
+                self.selection_fraction,
                 self.kT,
             )
 

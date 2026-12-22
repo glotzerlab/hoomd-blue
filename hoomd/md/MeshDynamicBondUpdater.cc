@@ -31,8 +31,10 @@ namespace md
 MeshDynamicBondUpdater::MeshDynamicBondUpdater(std::shared_ptr<SystemDefinition> sysdef,
                                                std::shared_ptr<Trigger> trigger,
                                                std::shared_ptr<MeshDefinition> mesh,
+                                               unsigned int rounds_per_bond,
+                                               Scalar selection_fraction,
                                                Scalar T)
-    : Updater(sysdef, trigger), m_mesh(mesh), m_inv_kT(1.0 / T)
+    : Updater(sysdef, trigger), m_mesh(mesh), m_rounds_per_bond(rounds_per_bond), m_selection_fraction(selection_fraction), m_inv_kT(1.0 / T)
     {
     assert(m_pdata);
     assert(m_mesh);
@@ -101,8 +103,7 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
 
     const unsigned int n_select
         = std::max(1u, static_cast<unsigned int>(m_selection_fraction * size));
-    const unsigned int n_rounds
-        = static_cast<unsigned int>(std::ceil(m_rounds_per_bond * size / n_select));
+    const unsigned int n_rounds = m_rounds_per_bond * size / n_select;
 
     std::vector<unsigned int> selected;
     std::vector<unsigned int> claims(m_pdata->getMaximumTag() + 1, 0);
@@ -429,9 +430,13 @@ void export_MeshDynamicBondUpdater(pybind11::module& m)
         .def(pybind11::init<std::shared_ptr<SystemDefinition>,
                             std::shared_ptr<Trigger>,
                             std::shared_ptr<MeshDefinition>,
+                            unsigned int,
+                            Scalar,
                             Scalar>())
         .def_property_readonly("forces", &MeshDynamicBondUpdater::getForces)
-        .def_property("kT", &MeshDynamicBondUpdater::getkT, &MeshDynamicBondUpdater::setkT);
+        .def_property("kT", &MeshDynamicBondUpdater::getkT, &MeshDynamicBondUpdater::setkT)
+        .def_property("rounds_per_bond", &MeshDynamicBondUpdater::getRPB, &MeshDynamicBondUpdater::setRPB)
+        .def_property("selection_fraction", &MeshDynamicBondUpdater::getSF, &MeshDynamicBondUpdater::setSF);
     }
 
     } // end namespace detail

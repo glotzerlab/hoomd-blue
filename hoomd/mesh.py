@@ -350,7 +350,14 @@ class Mesh(_HOOMDBaseObject):
         triangles[flip] = triangles[flip][:, [0, 2, 1]]
         self.triangulation = dict(type_ids=type_ids, triangles=triangles)
 
-    def create_dynamical_bonding_updater(self, trigger, kT, forces=[]):
+    def create_dynamical_bonding_updater(
+        self,
+        trigger,
+        kT,
+        forces=[],
+        rounds_per_bond=3,
+        selection_fraction=0.025,
+    ):
         r"""Create a dynamical bonding updater for this mesh.
 
         Args:
@@ -363,11 +370,19 @@ class Mesh(_HOOMDBaseObject):
               potentials applied to the updater. The default value of ``None``
               initializes an empty list.
 
+            rounds_per_bond (int): Number of times each bond is selected on
+              average in one update.
+
+            selection_fraction (float): Fraction of the bonds selected in each
+              round.
+
         Returns:
             hoomd.md.update.MeshDynamicalBonding:
                 The dynamical bonding updater.
         """
-        return hoomd.md.update.MeshDynamicalBonding(trigger, self, kT, forces)
+        return hoomd.md.update.MeshDynamicalBonding(
+            trigger, self, kT, forces, rounds_per_bond, selection_fraction
+        )
 
 
 __all__ = ["Mesh"]
