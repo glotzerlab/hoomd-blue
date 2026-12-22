@@ -56,8 +56,6 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
     if (size == 0)
         return;
 
-    m_update_order.resize(size);
-
     uint16_t seed = m_sysdef->getSeed();
 
     for (auto& force : m_forces)
@@ -101,294 +99,321 @@ void MeshDynamicBondUpdater::update(uint64_t timestep)
                                      access_location::host,
                                      access_mode::read);
 
-    hoomd::RandomGenerator rng(
-        hoomd::Seed(hoomd::RNGIdentifier::MeshDynamicBondUpdateOrder, timestep, seed),
-        hoomd::Counter(m_exec_conf->getRank()));
+    const unsigned int n_select
+        = std::max(1u, static_cast<unsigned int>(m_selection_fraction * size));
+    const unsigned int n_rounds
+        = static_cast<unsigned int>(std::ceil(m_rounds_per_bond * size / n_select));
 
-    // maybe too slow
-    for (unsigned int i = 0; i < size; i++)
-        {
-        m_update_order[i] = i;
-        }
-
-    for (unsigned int i = size - 1; i > 0; i--)
-        {
-        unsigned int j = hoomd::UniformIntDistribution(i)(rng);
-        std::swap(m_update_order[i], m_update_order[j]);
-        }
-
+    std::vector<unsigned int> selected;
+    std::vector<unsigned int> claims(m_pdata->getMaximumTag() + 1, 0);
     std::unordered_map<uint64_t, int> bond_change;
 
-    for (unsigned int cur_bond = 0; cur_bond < size; cur_bond++)
+    for (unsigned int round = 0; round < n_rounds; round++)
         {
-        unsigned int i = m_update_order[cur_bond];
+	    hoomd::RandomGenerator select_rng(
+		hoomd::Seed(hoomd::RNGIdentifier::MeshDynamicBondUpdateOrder, timestep, seed),
+		hoomd::Counter(m_exec_conf->getRank(),round));
+            hoomd::UniformIntDistribution select_dist(size - 1);
+            selected.resize(n_select);
 
-        typename MeshBond::members_t& bond = h_bonds.data[i];
-        assert(bond.tag[0] < m_pdata->getMaximumTag() + 1);
-        assert(bond.tag[1] < m_pdata->getMaximumTag() + 1);
+            for (unsigned int k = 0; k < n_select; k++)
+		selected[k] = select_dist(select_rng);
 
-        unsigned int tag_c = bond.tag[2];
-        unsigned int tag_d = bond.tag[3];
+            std::sort(selected.begin(), selected.end());
+            selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
 
-        if (tag_c == tag_d)
-            continue;
+   	    for (unsigned int s = 0; s < selected.size(); s++)
+	        {
+		unsigned int i = selected[s];
+		const typename MeshBond::members_t& bond = h_bonds.data[i];
+	        for (unsigned int k = 0; k < 4; k++)
+                     claims[bond.tag[k]]++;
+	        }
 
-        unsigned int idx_c = h_rtag.data[tag_c];
-        unsigned int idx_d = h_rtag.data[tag_d];
+   	    for (unsigned int s = 0; s < selected.size(); s++)
+	        {
+		unsigned int i = selected[s];
 
-            {
-            ArrayHandle<Scalar4> h_pos(m_pdata->getPositions(),
-                                       access_location::host,
-                                       access_mode::read);
-            Scalar3 boxL = m_pdata->getGlobalBox().getL() / 4;
+		typename MeshBond::members_t& bond = h_bonds.data[i];
+		assert(bond.tag[0] < m_pdata->getMaximumTag() + 1);
+		assert(bond.tag[1] < m_pdata->getMaximumTag() + 1);
 
-            Scalar3 dcd;
-            dcd.x = h_pos.data[idx_c].x - h_pos.data[idx_d].x;
-            if (dcd.x > boxL.x || dcd.x < -boxL.x)
-                continue;
-            dcd.y = h_pos.data[idx_c].y - h_pos.data[idx_d].y;
-            if (dcd.y > boxL.y || dcd.y < -boxL.y)
-                continue;
-            dcd.z = h_pos.data[idx_c].z - h_pos.data[idx_d].z;
-            if (dcd.z > boxL.z || dcd.z < -boxL.z)
-                continue;
-            }
+	        bool independent = bond.tag[2] != bond.tag[3];
+	        for (unsigned int k = 0; k < 4 && independent; k++)
+	            {
+	            if (claims[bond.tag[k]] != 1)
+	                independent = false;
+	            }
+	        if (!independent)
+	            continue;
 
-        unsigned int tag_a = bond.tag[0];
-        unsigned int tag_b = bond.tag[1];
+		unsigned int tag_c = bond.tag[2];
+		unsigned int tag_d = bond.tag[3];
 
-        unsigned int idx_a = h_rtag.data[tag_a];
-        unsigned int idx_b = h_rtag.data[tag_b];
+		unsigned int idx_c = h_rtag.data[tag_c];
+		unsigned int idx_d = h_rtag.data[tag_d];
 
-        unsigned int test_idx = idx_c;
+		    {
+		    ArrayHandle<Scalar4> h_pos(m_pdata->getPositions(),
+					       access_location::host,
+					       access_mode::read);
+		    Scalar3 boxL = m_pdata->getGlobalBox().getL() / 4;
 
-        for (unsigned int ii = 0; ii < h_n_meshbond.data[idx_c]; ii++)
-            {
-            if (h_meshbond_pos_list.data[table_indexer(idx_c, ii)] > 1)
-                continue;
-            test_idx = h_meshbondlist.data[table_indexer(idx_c, ii)].idx[0];
-            if (test_idx == idx_d)
-                break;
-            }
+		    Scalar3 dcd;
+		    dcd.x = h_pos.data[idx_c].x - h_pos.data[idx_d].x;
+		    if (dcd.x > boxL.x || dcd.x < -boxL.x)
+			continue;
+		    dcd.y = h_pos.data[idx_c].y - h_pos.data[idx_d].y;
+		    if (dcd.y > boxL.y || dcd.y < -boxL.y)
+			continue;
+		    dcd.z = h_pos.data[idx_c].z - h_pos.data[idx_d].z;
+		    if (dcd.z > boxL.z || dcd.z < -boxL.z)
+			continue;
+		    }
 
-	int n_bonds_cd = 0; 
-        if (test_idx == idx_d)
-        	n_bonds_cd = 1;
+		unsigned int tag_a = bond.tag[0];
+		unsigned int tag_b = bond.tag[1];
 
-        auto change_it = bond_change.find(getBondPairKey(tag_c,tag_d));
-        if (change_it != bond_change.end())
-            n_bonds_cd += change_it->second;
+		unsigned int idx_a = h_rtag.data[tag_a];
+		unsigned int idx_b = h_rtag.data[tag_b];
 
-        if (n_bonds_cd > 0)
-            continue;
+		unsigned int test_idx = idx_c;
 
-        unsigned int tr_idx1 = h_neigh_bonds.data[i].x;
-        unsigned int tr_idx2 = h_neigh_bonds.data[i].y;
+		for (unsigned int ii = 0; ii < h_n_meshbond.data[idx_c]; ii++)
+		    {
+		    if (h_meshbond_pos_list.data[table_indexer(idx_c, ii)] > 1)
+			continue;
+		    test_idx = h_meshbondlist.data[table_indexer(idx_c, ii)].idx[0];
+		    if (test_idx == idx_d)
+			break;
+		    }
 
-        typename Angle::members_t& triangleT = h_triangles.data[tr_idx1];
+		int n_bonds_cd = 0; 
+		if (test_idx == idx_d)
+			n_bonds_cd = 1;
 
-        for (unsigned int j = 0; j < 3; j++)
-            {
-            if (triangleT.tag[j] == tag_d)
-                {
-                tr_idx1 = h_neigh_bonds.data[i].y;
-                tr_idx2 = h_neigh_bonds.data[i].x;
-                break;
-                }
-            }
+		auto change_it = bond_change.find(getBondPairKey(tag_c,tag_d));
+		if (change_it != bond_change.end())
+		    n_bonds_cd += change_it->second;
 
-        unsigned int type_id = h_typeval.data[i].type;
+		if (n_bonds_cd > 0)
+		    continue;
 
-        Scalar energyDifference = 0;
+		unsigned int tr_idx1 = h_neigh_bonds.data[i].x;
+		unsigned int tr_idx2 = h_neigh_bonds.data[i].y;
 
-        bool have_to_check_surrounding = false;
-        for (auto& force : m_forces)
-            {
-            energyDifference += force->energyDiff(idx_a, idx_b, idx_c, idx_d, type_id);
-            if (force->checkSurrounding())
-                have_to_check_surrounding = true;
-            }
+		typename Angle::members_t& triangleT = h_triangles.data[tr_idx1];
 
-        // Initialize the RNG
-        RandomGenerator rng(hoomd::Seed(RNGIdentifier::MeshDynamicBondUpdater, timestep, seed),
-                            hoomd::Counter(i));
+		for (unsigned int j = 0; j < 3; j++)
+		    {
+		    if (triangleT.tag[j] == tag_d)
+			{
+			tr_idx1 = h_neigh_bonds.data[i].y;
+			tr_idx2 = h_neigh_bonds.data[i].x;
+			break;
+			}
+		    }
 
-        // compute the random force
-        UniformDistribution<Scalar> uniform(0, Scalar(1));
+		unsigned int type_id = h_typeval.data[i].type;
 
-        Scalar rand_number = uniform(rng);
-        Scalar part_func = exp(-m_inv_kT * energyDifference);
+		Scalar energyDifference = 0;
 
-        std::vector<unsigned int> tr_idx(6);
-        std::vector<unsigned int> b_idx(4);
-        std::vector<unsigned int> v_idx(8);
+		bool have_to_check_surrounding = false;
+		for (auto& force : m_forces)
+		    {
+		    energyDifference += force->energyDiff(idx_a, idx_b, idx_c, idx_d, type_id);
+		    if (force->checkSurrounding())
+			have_to_check_surrounding = true;
+		    }
 
-        if (have_to_check_surrounding || part_func > rand_number)
-            {
-            v_idx[0] = tag_a;
-            v_idx[1] = tag_b;
+		// Initialize the RNG
+		RandomGenerator rng(hoomd::Seed(RNGIdentifier::MeshDynamicBondUpdater, timestep, seed),
+				    hoomd::Counter(i,round));
 
-            tr_idx[0] = tr_idx1;
-            tr_idx[1] = tr_idx2;
-            v_idx[2] = tag_c;
-            v_idx[3] = tag_d;
+		// compute the random force
+		UniformDistribution<Scalar> uniform(0, Scalar(1));
 
-            unsigned int counter = 4;
+		Scalar rand_number = uniform(rng);
+		Scalar part_func = exp(-m_inv_kT * energyDifference);
 
-            bool check_tic = true;
+		std::vector<unsigned int> tr_idx(6);
+		std::vector<unsigned int> b_idx(4);
+		std::vector<unsigned int> v_idx(8);
 
-            for (unsigned int j = 0; j < 2 && check_tic; ++j)
-                {
-                unsigned int bic = h_neigh_triags.data[tr_idx[j]].x;
-                unsigned int bic2 = h_neigh_triags.data[tr_idx[j]].y;
-                if (bic == i)
-                    {
-                    bic = bic2;
-                    bic2 = h_neigh_triags.data[tr_idx[j]].z;
-                    }
-                else
-                    {
-                    if (bic2 == i)
-                        bic2 = h_neigh_triags.data[tr_idx[j]].z;
-                    }
-                if (h_bonds.data[bic].tag[0] == tag_a || h_bonds.data[bic].tag[1] == tag_a)
-                    {
-                    b_idx[2 * j] = bic;
-                    b_idx[2 * j + 1] = bic2;
-                    }
-                else
-                    {
-                    b_idx[2 * j + 1] = bic;
-                    b_idx[2 * j] = bic2;
-                    }
-                for (unsigned int k = 0; k < 2 && check_tic; ++k)
-                    {
-                    unsigned int tic = h_neigh_bonds.data[b_idx[2 * j + k]].x;
-                    if (tic == tr_idx[j])
-                        tic = h_neigh_bonds.data[b_idx[2 * j + k]].y;
+		if (have_to_check_surrounding || part_func > rand_number)
+		    {
+		    v_idx[0] = tag_a;
+		    v_idx[1] = tag_b;
 
-                    for (unsigned int kk = 2; kk < counter - 2 && check_tic; kk++)
-                        {
-                        if (tic == tr_idx[kk])
-                            check_tic = false;
-                        }
+		    tr_idx[0] = tr_idx1;
+		    tr_idx[1] = tr_idx2;
+		    v_idx[2] = tag_c;
+		    v_idx[3] = tag_d;
 
-                    if (check_tic)
-                        {
-                        unsigned int zaehler = 1;
-                        unsigned int nv_idx = h_triangles.data[tic].tag[0];
-                        while (nv_idx == v_idx[k] || nv_idx == v_idx[2 + j])
-                            {
-                            nv_idx = h_triangles.data[tic].tag[zaehler];
-                            zaehler++;
-                            }
-                        v_idx[counter] = nv_idx;
-                        tr_idx[counter - 2] = tic;
-                        counter++;
-                        }
-                    }
-                }
+		    unsigned int counter = 4;
 
-            if (!check_tic)
-                continue;
+		    bool check_tic = true;
 
-            if (have_to_check_surrounding)
-                {
-                for (auto& force : m_forces)
-                    energyDifference += force->energyDiffSurrounding(h_rtag.data[v_idx[0]],
-                                                                     h_rtag.data[v_idx[1]],
-                                                                     h_rtag.data[v_idx[2]],
-                                                                     h_rtag.data[v_idx[3]],
-                                                                     h_rtag.data[v_idx[4]],
-                                                                     h_rtag.data[v_idx[5]],
-                                                                     h_rtag.data[v_idx[6]],
-                                                                     h_rtag.data[v_idx[7]],
-                                                                     type_id);
-                part_func = exp(-m_inv_kT * energyDifference);
-                }
-            }
+		    for (unsigned int j = 0; j < 2 && check_tic; ++j)
+			{
+			unsigned int bic = h_neigh_triags.data[tr_idx[j]].x;
+			unsigned int bic2 = h_neigh_triags.data[tr_idx[j]].y;
+			if (bic == i)
+			    {
+			    bic = bic2;
+			    bic2 = h_neigh_triags.data[tr_idx[j]].z;
+			    }
+			else
+			    {
+			    if (bic2 == i)
+				bic2 = h_neigh_triags.data[tr_idx[j]].z;
+			    }
+			if (h_bonds.data[bic].tag[0] == tag_a || h_bonds.data[bic].tag[1] == tag_a)
+			    {
+			    b_idx[2 * j] = bic;
+			    b_idx[2 * j + 1] = bic2;
+			    }
+			else
+			    {
+			    b_idx[2 * j + 1] = bic;
+			    b_idx[2 * j] = bic2;
+			    }
+			for (unsigned int k = 0; k < 2 && check_tic; ++k)
+			    {
+			    unsigned int tic = h_neigh_bonds.data[b_idx[2 * j + k]].x;
+			    if (tic == tr_idx[j])
+				tic = h_neigh_bonds.data[b_idx[2 * j + k]].y;
 
-        if (part_func > rand_number)
-            {
-            // Flip bond
-            if (v_idx[2] > v_idx[3])
-                {
-                h_bonds.data[i].tag[0] = v_idx[3];
-                h_bonds.data[i].tag[1] = v_idx[2];
+			    for (unsigned int kk = 2; kk < counter - 2 && check_tic; kk++)
+				{
+				if (tic == tr_idx[kk])
+				    check_tic = false;
+				}
 
-                h_bonds.data[i].tag[2] = v_idx[0];
-                h_bonds.data[i].tag[3] = v_idx[1];
-                }
-            else
-                {
-                h_bonds.data[i].tag[0] = v_idx[2];
-                h_bonds.data[i].tag[1] = v_idx[3];
+			    if (check_tic)
+				{
+				unsigned int zaehler = 1;
+				unsigned int nv_idx = h_triangles.data[tic].tag[0];
+				while (nv_idx == v_idx[k] || nv_idx == v_idx[2 + j])
+				    {
+				    nv_idx = h_triangles.data[tic].tag[zaehler];
+				    zaehler++;
+				    }
+				v_idx[counter] = nv_idx;
+				tr_idx[counter - 2] = tic;
+				counter++;
+				}
+			    }
+			}
 
-                h_bonds.data[i].tag[2] = v_idx[1];
-                h_bonds.data[i].tag[3] = v_idx[0];
-                }
+		    if (!check_tic)
+			continue;
 
-            // Update triagles asociated with the bond
-            h_triangles.data[tr_idx[0]].tag[0] = v_idx[0];
-            h_triangles.data[tr_idx[0]].tag[1] = v_idx[3];
-            h_triangles.data[tr_idx[0]].tag[2] = v_idx[2];
+		    if (have_to_check_surrounding)
+			{
+			for (auto& force : m_forces)
+			    energyDifference += force->energyDiffSurrounding(h_rtag.data[v_idx[0]],
+									     h_rtag.data[v_idx[1]],
+									     h_rtag.data[v_idx[2]],
+									     h_rtag.data[v_idx[3]],
+									     h_rtag.data[v_idx[4]],
+									     h_rtag.data[v_idx[5]],
+									     h_rtag.data[v_idx[6]],
+									     h_rtag.data[v_idx[7]],
+									     type_id);
+			part_func = exp(-m_inv_kT * energyDifference);
+			}
+		    }
 
-            h_triangles.data[tr_idx[1]].tag[0] = v_idx[1];
-            h_triangles.data[tr_idx[1]].tag[1] = v_idx[2];
-            h_triangles.data[tr_idx[1]].tag[2] = v_idx[3];
+		if (part_func > rand_number)
+		    {
+		    // Flip bond
+		    if (v_idx[2] > v_idx[3])
+			{
+			h_bonds.data[i].tag[0] = v_idx[3];
+			h_bonds.data[i].tag[1] = v_idx[2];
 
-            if (h_bonds.data[b_idx[0]].tag[2] == v_idx[4])
-                h_bonds.data[b_idx[0]].tag[3] = v_idx[3];
-            else
-                h_bonds.data[b_idx[0]].tag[2] = v_idx[3];
+			h_bonds.data[i].tag[2] = v_idx[0];
+			h_bonds.data[i].tag[3] = v_idx[1];
+			}
+		    else
+			{
+			h_bonds.data[i].tag[0] = v_idx[2];
+			h_bonds.data[i].tag[1] = v_idx[3];
 
-            if (h_bonds.data[b_idx[1]].tag[2] == v_idx[5])
-                h_bonds.data[b_idx[1]].tag[3] = v_idx[3];
-            else
-                h_bonds.data[b_idx[1]].tag[2] = v_idx[3];
+			h_bonds.data[i].tag[2] = v_idx[1];
+			h_bonds.data[i].tag[3] = v_idx[0];
+			}
 
-            if (h_bonds.data[b_idx[2]].tag[2] == v_idx[6])
-                h_bonds.data[b_idx[2]].tag[3] = v_idx[2];
-            else
-                h_bonds.data[b_idx[2]].tag[2] = v_idx[2];
+		    // Update triagles asociated with the bond
+		    h_triangles.data[tr_idx[0]].tag[0] = v_idx[0];
+		    h_triangles.data[tr_idx[0]].tag[1] = v_idx[3];
+		    h_triangles.data[tr_idx[0]].tag[2] = v_idx[2];
 
-            if (h_bonds.data[b_idx[3]].tag[2] == v_idx[7])
-                h_bonds.data[b_idx[3]].tag[3] = v_idx[2];
-            else
-                h_bonds.data[b_idx[3]].tag[2] = v_idx[2];
+		    h_triangles.data[tr_idx[1]].tag[0] = v_idx[1];
+		    h_triangles.data[tr_idx[1]].tag[1] = v_idx[2];
+		    h_triangles.data[tr_idx[1]].tag[2] = v_idx[3];
 
-            // Update triangle neighbors list for the surrounding bonds
-            h_neigh_bonds.data[b_idx[0]].x = tr_idx[0];
-            h_neigh_bonds.data[b_idx[0]].y = tr_idx[2];
+		    if (h_bonds.data[b_idx[0]].tag[2] == v_idx[4])
+			h_bonds.data[b_idx[0]].tag[3] = v_idx[3];
+		    else
+			h_bonds.data[b_idx[0]].tag[2] = v_idx[3];
 
-            h_neigh_bonds.data[b_idx[2]].x = tr_idx[0];
-            h_neigh_bonds.data[b_idx[2]].y = tr_idx[4];
+		    if (h_bonds.data[b_idx[1]].tag[2] == v_idx[5])
+			h_bonds.data[b_idx[1]].tag[3] = v_idx[3];
+		    else
+			h_bonds.data[b_idx[1]].tag[2] = v_idx[3];
 
-            h_neigh_bonds.data[b_idx[1]].x = tr_idx[1];
-            h_neigh_bonds.data[b_idx[1]].y = tr_idx[3];
+		    if (h_bonds.data[b_idx[2]].tag[2] == v_idx[6])
+			h_bonds.data[b_idx[2]].tag[3] = v_idx[2];
+		    else
+			h_bonds.data[b_idx[2]].tag[2] = v_idx[2];
 
-            h_neigh_bonds.data[b_idx[3]].x = tr_idx[1];
-            h_neigh_bonds.data[b_idx[3]].y = tr_idx[5];
+		    if (h_bonds.data[b_idx[3]].tag[2] == v_idx[7])
+			h_bonds.data[b_idx[3]].tag[3] = v_idx[2];
+		    else
+			h_bonds.data[b_idx[3]].tag[2] = v_idx[2];
 
-            // Update bond neighbors list for the two triangles
-            h_neigh_triags.data[tr_idx[0]].x = i;
-            h_neigh_triags.data[tr_idx[0]].y = b_idx[0];
-            h_neigh_triags.data[tr_idx[0]].z = b_idx[2];
+		    // Update triangle neighbors list for the surrounding bonds
+		    h_neigh_bonds.data[b_idx[0]].x = tr_idx[0];
+		    h_neigh_bonds.data[b_idx[0]].y = tr_idx[2];
 
-            h_neigh_triags.data[tr_idx[1]].x = i;
-            h_neigh_triags.data[tr_idx[1]].y = b_idx[1];
-            h_neigh_triags.data[tr_idx[1]].z = b_idx[3];
+		    h_neigh_bonds.data[b_idx[2]].x = tr_idx[0];
+		    h_neigh_bonds.data[b_idx[2]].y = tr_idx[4];
 
-            bond_change[getBondPairKey(tag_a,tag_b)] -= 1;
-            bond_change[getBondPairKey(tag_c,tag_d)] += 1;
+		    h_neigh_bonds.data[b_idx[1]].x = tr_idx[1];
+		    h_neigh_bonds.data[b_idx[1]].y = tr_idx[3];
 
-            for (auto& force : m_forces)
-                {
-                force->postcomputeParameter(idx_a, idx_b, idx_c, idx_d, type_id);
-                }
-            m_mesh->getMeshBondData()->groupReorder();
-            m_mesh->getMeshTriangleData()->groupReorder();
-            }
+		    h_neigh_bonds.data[b_idx[3]].x = tr_idx[1];
+		    h_neigh_bonds.data[b_idx[3]].y = tr_idx[5];
+
+		    // Update bond neighbors list for the two triangles
+		    h_neigh_triags.data[tr_idx[0]].x = i;
+		    h_neigh_triags.data[tr_idx[0]].y = b_idx[0];
+		    h_neigh_triags.data[tr_idx[0]].z = b_idx[2];
+
+		    h_neigh_triags.data[tr_idx[1]].x = i;
+		    h_neigh_triags.data[tr_idx[1]].y = b_idx[1];
+		    h_neigh_triags.data[tr_idx[1]].z = b_idx[3];
+
+		    bond_change[getBondPairKey(tag_a,tag_b)] -= 1;
+		    bond_change[getBondPairKey(tag_c,tag_d)] += 1;
+
+		    for (auto& force : m_forces)
+			{
+			force->postcomputeParameter(idx_a, idx_b, idx_c, idx_d, type_id);
+			}
+		    m_mesh->getMeshBondData()->groupReorder();
+		    m_mesh->getMeshTriangleData()->groupReorder();
+		    }
+		}
+   	    for (unsigned int s = 0; s < selected.size(); s++)
+	        {
+		unsigned int i = selected[s];
+		const typename MeshBond::members_t& bond = h_bonds.data[i];
+	        for (unsigned int k = 0; k < 4; k++)
+                     claims[bond.tag[k]]=0;
+	        }
         }
     }
 

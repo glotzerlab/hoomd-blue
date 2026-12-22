@@ -77,7 +77,9 @@ class PYBIND11_EXPORT MeshDynamicBondUpdater : public Updater
     /// List of all the force computes
     std::vector<std::shared_ptr<MeshForceCompute>> m_forces;
     std::shared_ptr<MeshDefinition> m_mesh; //!< Active force to call rotationalDiffusion on
-    std::vector<unsigned int> m_update_order;
+
+    double m_selection_fraction = 0.025;
+    double m_rounds_per_bond = 3.0;
     Scalar m_inv_kT;
     };
 
