@@ -258,8 +258,6 @@ unsigned int MeshDynamicBondUpdaterGPU::acceptFlips(uint64_t timestep, unsigned 
         if (!h_candidates.data[i])
             continue;
 
-        // the topology is only changed after this loop, so all candidates see the mesh of the
-        // start of the round. This is valid as the candidates do not share any vertex.
         std::array<unsigned int, 6> tr_idx;
         std::array<unsigned int, 4> b_idx;
         std::array<unsigned int, 8> v_idx;
