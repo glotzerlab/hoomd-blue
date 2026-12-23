@@ -19,23 +19,18 @@ namespace md
     {
 namespace kernel
     {
-//! Set d_selected[i] to 1 with probability selection_fraction, independently for every bond
-cudaError_t gpu_mesh_flip_select(unsigned int* d_selected,
-                                 const unsigned int n_bonds,
-                                 const uint64_t timestep,
-                                 const uint16_t seed,
-                                 const unsigned int rank,
-                                 const unsigned int round,
-                                 const Scalar selection_fraction,
-                                 const unsigned int block_size);
-
-//! Zero d_claims and count for every vertex tag the selected bonds that contain it
-cudaError_t gpu_mesh_flip_claim(unsigned int* d_claims,
-                                const unsigned int n_claims,
-                                const unsigned int* d_selected,
-                                const group_storage<4>* d_bonds,
-                                const unsigned int n_bonds,
-                                const unsigned int block_size);
+//! Select the bonds of a round and count the selected bonds on every vertex
+cudaError_t gpu_mesh_flip_select_and_claim(unsigned int* d_selected,
+                                       unsigned int* d_claims,
+                                       const unsigned int n_claims,
+                                       const group_storage<4>* d_bonds,
+                                       const unsigned int n_bonds,
+                                       const uint64_t timestep,
+                                       const uint16_t seed,
+                                       const unsigned int rank,
+                                       const unsigned int round,
+                                       const Scalar selection_fraction,
+                                       const unsigned int block_size);
 
 //! Set d_candidates[i] to 1 for selected bonds that are independent and can be flipped
 cudaError_t gpu_mesh_flip_candidates(unsigned int* d_candidates,

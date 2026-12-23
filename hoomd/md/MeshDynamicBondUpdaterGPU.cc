@@ -45,10 +45,6 @@ MeshDynamicBondUpdaterGPU::MeshDynamicBondUpdaterGPU(std::shared_ptr<SystemDefin
                                          m_exec_conf,
                                          "mesh_bond_select"));
 
-    m_tuner_claim.reset(new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
-                                         m_exec_conf,
-                                         "mesh_bond_claim"));
-
     m_tuner_candidate.reset(new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
                                          m_exec_conf,
                                          "mesh_bond_candidate"));
@@ -58,7 +54,7 @@ MeshDynamicBondUpdaterGPU::MeshDynamicBondUpdaterGPU(std::shared_ptr<SystemDefin
                                          "mesh_bond_flip"));
 
     m_autotuners.insert(m_autotuners.end(),
-                        {m_tuner_select, m_tuner_claim, m_tuner_candidate, m_tuner_flip});
+                        {m_tuner_select, m_tuner_candidate, m_tuner_flip});
 
     }
 
@@ -89,7 +85,6 @@ void MeshDynamicBondUpdaterGPU::update(uint64_t timestep)
     for (unsigned int round = 0; round < n_rounds; round++)
         {
         selectBonds(timestep, round);
-        claimVertices();
         findCandidates();
 
         if (acceptFlips(timestep, round) > 0)
@@ -128,40 +123,27 @@ void MeshDynamicBondUpdaterGPU::selectBonds(uint64_t timestep, unsigned int roun
     ArrayHandle<unsigned int> d_selected(m_selected,
                                          access_location::device,
                                          access_mode::overwrite);
-
-    m_tuner_select->begin();
-    kernel::gpu_mesh_flip_select(d_selected.data,
-                                 m_mesh->getMeshBondData()->getN(),
-                                 timestep,
-                                 m_sysdef->getSeed(),
-                                 m_exec_conf->getRank(),
-                                 round,
-                                 m_selection_fraction,
-                                 m_tuner_select->getParam()[0]);
-    if (m_exec_conf->isCUDAErrorCheckingEnabled())
-        CHECK_CUDA_ERROR();
-    m_tuner_select->end();
-    }
-
-void MeshDynamicBondUpdaterGPU::claimVertices()
-    {
     ArrayHandle<unsigned int> d_claims(m_claims, access_location::device, access_mode::overwrite);
-    ArrayHandle<unsigned int> d_selected(m_selected, access_location::device, access_mode::read);
     ArrayHandle<typename MeshBond::members_t> d_bonds(
         m_mesh->getMeshBondData()->getMembersArray(),
         access_location::device,
         access_mode::read);
 
-    m_tuner_claim->begin();
-    kernel::gpu_mesh_flip_claim(d_claims.data,
-                                static_cast<unsigned int>(m_claims.getNumElements()),
-                                d_selected.data,
-                                d_bonds.data,
-                                m_mesh->getMeshBondData()->getN(),
-                                m_tuner_claim->getParam()[0]);
+    m_tuner_select->begin();
+    kernel::gpu_mesh_flip_select_claim(d_selected.data,
+                                       d_claims.data,
+                                       static_cast<unsigned int>(m_claims.getNumElements()),
+                                       d_bonds.data,
+                                       m_mesh->getMeshBondData()->getN(),
+                                       timestep,
+                                       m_sysdef->getSeed(),
+                                       m_exec_conf->getRank(),
+                                       round,
+                                       m_selection_fraction,
+                                       m_tuner_select->getParam()[0]);
     if (m_exec_conf->isCUDAErrorCheckingEnabled())
         CHECK_CUDA_ERROR();
-    m_tuner_claim->end();
+    m_tuner_select->end();
     }
 
 void MeshDynamicBondUpdaterGPU::findCandidates()

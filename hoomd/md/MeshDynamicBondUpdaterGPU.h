@@ -45,19 +45,15 @@ class PYBIND11_EXPORT MeshDynamicBondUpdaterGPU : public MeshDynamicBondUpdater
     GPUArray<unsigned int> m_selected;   //!< Nonzero if a bond is selected in the current round
     GPUArray<unsigned int> m_candidates; //!< Nonzero if a bond is a candidate or accepted
 
-    std::shared_ptr<Autotuner<1>> m_tuner_select;    //!< Autotuner for the bond selection
-    std::shared_ptr<Autotuner<1>> m_tuner_claim;     //!< Autotuner for claiming vertices
+    std::shared_ptr<Autotuner<1>> m_tuner_select;    //!< Autotuner for selecting and claiming
     std::shared_ptr<Autotuner<1>> m_tuner_candidate; //!< Autotuner for finding candidates
     std::shared_ptr<Autotuner<1>> m_tuner_flip;      //!< Autotuner for flipping bonds
 
     //! Resize the per bond and per vertex arrays to the current system size
     void resizeArrays();
 
-    //! Select the bonds of a round
+    //! Select the bonds of a round and count how many of them claim each vertex
     void selectBonds(uint64_t timestep, unsigned int round);
-
-    //! Count how many selected bonds claim each vertex
-    void claimVertices();
 
     //! Keep the selected bonds that are independent and can be flipped
     void findCandidates();
