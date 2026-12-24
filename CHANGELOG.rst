@@ -37,7 +37,7 @@ Next release
 * ``hoomd.md.pair.DPD`` and ``hoomd.md.pair.DPDLJ`` compute the virial from the total pair force (conservative, dissipative, and random) (#2400).
 * Fix incorrect torques in 3D ``hoomd.md.pair.aniso.ALJ`` with ``average_simplices=True`` that caused energy drift (#2409).
 * Correct the ``hoomd.md.pair.aniso.ALJ`` documentation: the contact interaction uses ``epsilon`` and the examples use ``default_r_cut`` (#2409).
-* Fix a compile error in ``GSDDumpWriter`` when ``HOOMD_LONGREAL_SIZE=32``.
+* Fix a compile error in ``GSDDumpWriter`` when ``HOOMD_LONGREAL_SIZE=32`` (#2421).
 
 7.x
 ---
