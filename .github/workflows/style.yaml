@@ -22,7 +22,7 @@ jobs:
     - name: prek
       uses: j178/prek-action@a823005f58e444f53aa44082571ac2cc45c38a87 # v3.1.3
       with:
-        prek-version: 'v0.6.1'
+        prek-version: 'v0.6.2'
 
   # This job is used to provide a single requirement for branch merge conditions.
   tests_complete:
