@@ -18,7 +18,7 @@ conditions do not appear to be properly enforced.
 import hoomd
 from hoomd.data.parameterdicts import ParameterDict
 from hoomd.mpcd import _mpcd
-from hoomd.mpcd.geometry import Geometry, ParallelPlates
+from hoomd.mpcd.geometry import Geometry
 from hoomd.operation import Operation
 import inspect
 
@@ -122,24 +122,41 @@ class VirtualParticleFiller(Operation):
 
 
 class GeometryFiller(VirtualParticleFiller):
-    """Virtual-particle filler for a bounce-back geometry.
+    r"""Virtual-particle filler for a bounce-back geometry.
 
     Args:
         type (str): Type of particles to fill.
         density (float): Particle number density.
         kT (hoomd.variant.variant_like): Temperature of particles.
         geometry (hoomd.mpcd.geometry.Geometry): Surface to fill around.
+        num_classify_trials (int): Number of trial points drawn per collision
+            cell for classification, or 0 to determine it from `density`.
 
     Virtual particles are inserted in cells whose volume is sliced by the
-    specified `geometry`. The algorithm for doing the filling depends on the
-    specific `geometry`.
+    specified `geometry`. The filling is done in two steps.
 
-    .. rubric:: Limitations:
+    First, the cells are classified. The collision cells can be shifted so
+    each cell is tested in the region it can occupy under grid shifting, which
+    is the cell extended by the maximum grid shift on both sides along each
+    direction. Up to `num_classify_trials` points are drawn uniformly at random
+    in this region. A cell is filled only if trial points are found in both the
+    fluid and the solid. A cell whose trial points are all in the fluid needs no
+    virtual particles, and a cell whose trial points are all in the solid can never
+    share a collision cell with the fluid. The classification is performed once
+    and repeated only if the box changes.
 
-    This filler **does not** currently support triclinic boxes for any
-    :class:`~hoomd.mpcd.geometry.Geometry`. Additionally, this filler does not
-    support the :class:`~hoomd.mpcd.geometry.PlanarPore` geometry for any
-    non-cubic cell shape. Exceptions will be raised in these cases.
+    Second, virtual particles are drawn in each cell that needs filling. The number
+    of particles :math:`N` drawn in a cell is Poisson distributed,
+
+    .. math::
+
+        P(N) = \frac{\lambda^N e^{-\lambda}}{N!}
+
+    where :math:`\lambda = \rho V_{\rm c}` is the mean number of particles in
+    a collision cell with volume :math:`V_{\rm c}` for solvent `density`
+    :math:`\rho`. For the Poisson distribution, :math:`\lambda` is also the
+    variance of :math:`N`. The particles are placed uniformly at random within
+    the cell, and only the ones that lie in the solid are kept.
 
     .. rubric:: Example:
 
@@ -160,6 +177,22 @@ class GeometryFiller(VirtualParticleFiller):
     Attributes:
         geometry (hoomd.mpcd.geometry.Geometry): Surface to fill around
             (*read only*).
+
+        num_classify_trials (int): Number of trial points drawn per collision cell
+            for classification.
+
+            If 0, the number is chosen as the mean number of solvent particles
+            in the classification region plus eight standard deviations of the
+            Poisson distribution,
+
+            .. math::
+
+                N_{\rm t} = \left\lceil \rho V_{\rm c}
+                            + 8 \sqrt{\rho V_{\rm c}} \right\rceil
+
+            where :math:`\rho` is the `density` and :math:`V_{\rm c}` is the
+            volume of the classification region of one cell.
+
     """
 
     __doc__ = inspect.cleandoc(__doc__).replace(
@@ -167,13 +200,15 @@ class GeometryFiller(VirtualParticleFiller):
     )
     _cpp_class_map = {}
 
-    def __init__(self, type, density, kT, geometry):
+    def __init__(self, type, density, kT, geometry, num_classify_trials=0):
         super().__init__(type, density, kT)
 
         param_dict = ParameterDict(
             geometry=Geometry,
+            num_classify_trials=int,
         )
         param_dict["geometry"] = geometry
+        param_dict["num_classify_trials"] = num_classify_trials
         self._param_dict.update(param_dict)
 
     def _attach_hook(self):
@@ -200,6 +235,7 @@ class GeometryFiller(VirtualParticleFiller):
             self.density,
             self.kT,
             self.geometry._cpp_obj,
+            self.num_classify_trials,
         )
 
         super()._attach_hook()
@@ -212,8 +248,6 @@ class GeometryFiller(VirtualParticleFiller):
     def _register_cpp_class(cls, geometry, module, cpp_class_name):
         cls._cpp_class_map[geometry] = (module, cpp_class_name)
 
-
-GeometryFiller._register_cpp_class(ParallelPlates, _mpcd, "ParallelPlateGeometryFiller")
 
 __all__ = [
     "GeometryFiller",

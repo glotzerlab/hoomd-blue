@@ -12,9 +12,6 @@ set(_mpcd_sources
     CollisionMethod.cc
     Communicator.cc
     Integrator.cc
-    ManualVirtualParticleFiller.cc
-    ParallelPlateGeometryFiller.cc
-    PlanarPoreGeometryFiller.cc
     Sorter.cc
     SRDCollisionMethod.cc
     StreamingMethod.cc
@@ -34,13 +31,10 @@ set(_mpcd_headers
     Communicator.h
     CommunicatorUtilities.h
     Integrator.h
-    ManualVirtualParticleFiller.h
     ParticleData.h
     ParticleDataSnapshot.h
     ParticleDataUtilities.h
     ParticleLoader.h
-    ParallelPlateGeometryFiller.h
-    PlanarPoreGeometryFiller.h
     RejectionVirtualParticleFiller.h
     RequiredDouble.h
     Sorter.h
@@ -78,10 +72,6 @@ if(ENABLE_GPU)
         CommunicatorGPU.cc
         CommunicatorGPU.cu
         export_ReverseNonequilibriumShearFlowGPU.cc
-        ParallelPlateGeometryFillerGPU.cc
-        ParallelPlateGeometryFillerGPU.cu
-        PlanarPoreGeometryFillerGPU.cc
-        PlanarPoreGeometryFillerGPU.cu
         RejectionVirtualParticleFillerGPU.cu
         ReverseNonequilibriumShearFlowGPUKernel.cu
         SorterGPU.cc
@@ -105,11 +95,7 @@ if(ENABLE_GPU)
         CollisionMethod.cuh
         CommunicatorGPU.cuh
         CommunicatorGPU.h
-        ParallelPlateGeometryFillerGPU.cuh
-        ParallelPlateGeometryFillerGPU.h
         ParticleData.cuh
-        PlanarPoreGeometryFillerGPU.cuh
-        PlanarPoreGeometryFillerGPU.h
         RejectionVirtualParticleFillerGPU.cuh
         RejectionVirtualParticleFillerGPU.h
         SorterGPU.cuh
@@ -213,11 +199,6 @@ endforeach()
 
 # virtual particle fillers for the different geometries
 foreach(_geometry ${_geometries})
-    # skip fillers that are already done manually, guessed by filename
-    if(${_geometry}Filler.cc IN_LIST _mpcd_sources)
-        continue()
-    endif()
-
     configure_file(
         RejectionVirtualParticleFiller.cc.inc
         RejectionVirtualParticleFiller${_geometry}.cc
