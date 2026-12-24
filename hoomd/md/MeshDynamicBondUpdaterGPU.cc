@@ -256,7 +256,7 @@ unsigned int MeshDynamicBondUpdaterGPU::acceptFlips(uint64_t timestep, unsigned 
             continue;
             }
 
-        std::array<unsigned int> idx (8);
+        std::array<unsigned int, 8> idx;
         for (unsigned int k = 0; k < 8; k++)
             idx[k] = h_rtag.data[v_idx[k]];
         const unsigned int type_id = h_typeval.data[i].type;
