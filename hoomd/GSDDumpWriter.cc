@@ -1005,7 +1005,9 @@ void GSDDumpWriter::writeTopology(BondData::Snapshot& bond,
 
         m_exec_conf->msg->notice(10) << "GSD: writing constraints/value" << endl;
             {
-            writeFloatDoubleChunk("constraints/value", constraint.val, N, 1);
+            // constraint.val stores Scalar, which is float when HOOMD_LONGREAL_SIZE=32.
+            const std::vector<double> data(constraint.val.begin(), constraint.val.end());
+            writeFloatDoubleChunk("constraints/value", data, N, 1);
             }
 
         m_exec_conf->msg->notice(10) << "GSD: writing constraints/group" << endl;
