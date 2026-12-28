@@ -637,7 +637,12 @@ class MeshDynamicalBonding(Updater):
                 )
             self.mesh._attach(self._simulation)
 
-            self._cpp_obj = _md.MeshDynamicBondUpdater(
+            if isinstance(self._simulation.device, hoomd.device.CPU):
+                cpp_cls = _md.MeshDynamicBondUpdater
+            else:
+                cpp_cls = _md.MeshDynamicBondUpdaterGPU
+
+            self._cpp_obj = cpp_cls(
                 self._simulation.state._cpp_sys_def,
                 self.trigger,
                 self.mesh._cpp_obj,
