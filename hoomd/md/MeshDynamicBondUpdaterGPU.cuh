@@ -47,12 +47,27 @@ cudaError_t gpu_mesh_flip_candidates(unsigned int* d_candidates,
                                      const unsigned int* n_bonds_list,
                                      const unsigned int block_size);
 
+//! Collect the triangles, bonds and vertices around every candidate bond
+cudaError_t gpu_mesh_flip_neighbors(unsigned int* d_candidates,
+                                    unsigned int* d_flip_vertices,
+                                    unsigned int* d_flip_triangles,
+                                    unsigned int* d_flip_bonds,
+                                    const group_storage<4>* d_bonds,
+                                    const group_storage<3>* d_triangles,
+                                    const uint2* d_neigh_bonds,
+                                    const uint3* d_neigh_triangles,
+                                    const unsigned int n_bonds,
+                                    const unsigned int block_size);
+
 //! Flip all bonds with d_accepted[i] != 0 and update the mesh neighborhood
 cudaError_t gpu_mesh_flip_apply(group_storage<4>* d_bonds,
                                 group_storage<3>* d_triangles,
                                 uint2* d_neigh_bonds,
                                 uint3* d_neigh_triangles,
                                 const unsigned int* d_accepted,
+                                const unsigned int* d_flip_vertices,
+                                const unsigned int* d_flip_triangles,
+                                const unsigned int* d_flip_bonds,
                                 const unsigned int n_bonds,
                                 const unsigned int block_size);
 

@@ -49,12 +49,17 @@ MeshDynamicBondUpdaterGPU::MeshDynamicBondUpdaterGPU(std::shared_ptr<SystemDefin
                                          m_exec_conf,
                                          "mesh_bond_candidate"));
 
+    m_tuner_neighbors.reset(
+        new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
+                         m_exec_conf,
+                         "mesh_bond_neighbors"));
+
     m_tuner_flip.reset(new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
                                          m_exec_conf,
                                          "mesh_bond_flip"));
 
     m_autotuners.insert(m_autotuners.end(),
-                        {m_tuner_select, m_tuner_candidate, m_tuner_flip});
+                        {m_tuner_select, m_tuner_candidate, m_tuner_neighbors, m_tuner_flip});
 
     }
 
@@ -86,6 +91,7 @@ void MeshDynamicBondUpdaterGPU::update(uint64_t timestep)
         {
         selectBonds(timestep, round);
         findCandidates();
+        findNeighborhoods();
 
         if (acceptFlips(timestep, round) > 0)
             {
@@ -109,6 +115,12 @@ void MeshDynamicBondUpdaterGPU::resizeArrays()
         m_selected.swap(selected);
         GPUArray<unsigned int> candidates(n_bonds, m_exec_conf);
         m_candidates.swap(candidates);
+        GPUArray<unsigned int> flip_vertices(8 * n_bonds, m_exec_conf);
+        m_flip_vertices.swap(flip_vertices);
+        GPUArray<unsigned int> flip_triangles(6 * n_bonds, m_exec_conf);
+        m_flip_triangles.swap(flip_triangles);
+        GPUArray<unsigned int> flip_bonds(4 * n_bonds, m_exec_conf);
+        m_flip_bonds.swap(flip_bonds);
         }
 
     if (m_claims.getNumElements() != n_tags)
@@ -196,6 +208,51 @@ void MeshDynamicBondUpdaterGPU::findCandidates()
     m_tuner_candidate->end();
     }
 
+void MeshDynamicBondUpdaterGPU::findNeighborhoods()
+    {
+    ArrayHandle<unsigned int> d_candidates(m_candidates,
+                                           access_location::device,
+                                           access_mode::readwrite);
+    ArrayHandle<unsigned int> d_flip_vertices(m_flip_vertices,
+                                              access_location::device,
+                                              access_mode::overwrite);
+    ArrayHandle<unsigned int> d_flip_triangles(m_flip_triangles,
+                                               access_location::device,
+                                               access_mode::overwrite);
+    ArrayHandle<unsigned int> d_flip_bonds(m_flip_bonds,
+                                           access_location::device,
+                                           access_mode::overwrite);
+    ArrayHandle<typename MeshBond::members_t> d_bonds(
+        m_mesh->getMeshBondData()->getMembersArray(),
+        access_location::device,
+        access_mode::read);
+    ArrayHandle<typename Angle::members_t> d_triangles(
+        m_mesh->getMeshTriangleData()->getMembersArray(),
+        access_location::device,
+        access_mode::read);
+    ArrayHandle<uint2> d_neigh_bonds(m_mesh->getNeighToBond(),
+                                     access_location::device,
+                                     access_mode::read);
+    ArrayHandle<uint3> d_neigh_triangles(m_mesh->getNeighToTriag(),
+                                         access_location::device,
+                                         access_mode::read);
+
+    m_tuner_neighbors->begin();
+    kernel::gpu_mesh_flip_neighbors(d_candidates.data,
+                                    d_flip_vertices.data,
+                                    d_flip_triangles.data,
+                                    d_flip_bonds.data,
+                                    d_bonds.data,
+                                    d_triangles.data,
+                                    d_neigh_bonds.data,
+                                    d_neigh_triangles.data,
+                                    m_mesh->getMeshBondData()->getN(),
+                                    m_tuner_neighbors->getParam()[0]);
+    if (m_exec_conf->isCUDAErrorCheckingEnabled())
+        CHECK_CUDA_ERROR();
+    m_tuner_neighbors->end();
+    }
+
 /*! The acceptance runs on the host, one candidate after the other. Potentials with a global
     constraint, such as the area or volume conservation, depend on the flips accepted before, and
     some potentials pass information from energyDiff to postcomputeParameter.
@@ -209,24 +266,13 @@ unsigned int MeshDynamicBondUpdaterGPU::acceptFlips(uint64_t timestep, unsigned 
     ArrayHandle<unsigned int> h_candidates(m_candidates,
                                            access_location::host,
                                            access_mode::readwrite);
-    ArrayHandle<typename MeshBond::members_t> h_bonds(
-        m_mesh->getMeshBondData()->getMembersArray(),
-        access_location::host,
-        access_mode::read);
     ArrayHandle<typeval_t> h_typeval(m_mesh->getMeshBondData()->getTypeValArray(),
                                      access_location::host,
                                      access_mode::read);
     ArrayHandle<unsigned int> h_rtag(m_pdata->getRTags(), access_location::host, access_mode::read);
-    ArrayHandle<typename Angle::members_t> h_triangles(
-        m_mesh->getMeshTriangleData()->getMembersArray(),
-        access_location::host,
-        access_mode::read);
-    ArrayHandle<uint2> h_neigh_bonds(m_mesh->getNeighToBond(),
-                                     access_location::host,
-                                     access_mode::read);
-    ArrayHandle<uint3> h_neigh_triags(m_mesh->getNeighToTriag(),
-                                      access_location::host,
-                                      access_mode::read);
+    ArrayHandle<unsigned int> h_flip_vertices(m_flip_vertices,
+                                              access_location::host,
+                                              access_mode::read);
 
     bool have_to_check_surrounding = false;
     for (auto& force : m_forces)
@@ -235,30 +281,15 @@ unsigned int MeshDynamicBondUpdaterGPU::acceptFlips(uint64_t timestep, unsigned 
     const uint16_t seed = m_sysdef->getSeed();
     unsigned int n_accepted = 0;
 
-    for (unsigned int i = 0; i < m_mesh->getMeshBondData()->getN(); i++)
+    const unsigned int n_bonds = m_mesh->getMeshBondData()->getN();
+    for (unsigned int i = 0; i < n_bonds; i++)
         {
         if (!h_candidates.data[i])
             continue;
 
-        std::array<unsigned int, 6> tr_idx;
-        std::array<unsigned int, 4> b_idx;
-        std::array<unsigned int, 8> v_idx;
-        if (!findFlipNeighborhood(i,
-                                  h_bonds.data,
-                                  h_triangles.data,
-                                  h_neigh_bonds.data,
-                                  h_neigh_triags.data,
-                                  tr_idx,
-                                  b_idx,
-                                  v_idx))
-            {
-            h_candidates.data[i] = 0;
-            continue;
-            }
-
         std::array<unsigned int, 8> idx;
         for (unsigned int k = 0; k < 8; k++)
-            idx[k] = h_rtag.data[v_idx[k]];
+            idx[k] = h_rtag.data[h_flip_vertices.data[k * n_bonds + i]];
         const unsigned int type_id = h_typeval.data[i].type;
 
         Scalar energy_difference = 0;
@@ -317,6 +348,15 @@ void MeshDynamicBondUpdaterGPU::flipBonds()
                                          access_location::device,
                                          access_mode::readwrite);
     ArrayHandle<unsigned int> d_accepted(m_candidates, access_location::device, access_mode::read);
+    ArrayHandle<unsigned int> d_flip_vertices(m_flip_vertices,
+                                              access_location::device,
+                                              access_mode::read);
+    ArrayHandle<unsigned int> d_flip_triangles(m_flip_triangles,
+                                               access_location::device,
+                                               access_mode::read);
+    ArrayHandle<unsigned int> d_flip_bonds(m_flip_bonds,
+                                           access_location::device,
+                                           access_mode::read);
 
     m_tuner_flip->begin();
     kernel::gpu_mesh_flip_apply(d_bonds.data,
@@ -324,6 +364,9 @@ void MeshDynamicBondUpdaterGPU::flipBonds()
                                 d_neigh_bonds.data,
                                 d_neigh_triangles.data,
                                 d_accepted.data,
+                                d_flip_vertices.data,
+                                d_flip_triangles.data,
+                                d_flip_bonds.data,
                                 m_mesh->getMeshBondData()->getN(),
                                 m_tuner_flip->getParam()[0]);
     if (m_exec_conf->isCUDAErrorCheckingEnabled())

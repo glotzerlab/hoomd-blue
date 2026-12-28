@@ -111,21 +111,19 @@ __global__ void gpu_mesh_flip_candidates_kernel(unsigned int* d_candidates,
     d_candidates[i] = 1;
     }
 
-//! Flip the accepted bonds
-/*! The flip of bond i replaces the bond a-b by c-d, where a, b, c, d are the tags stored in bond i.
-
-    The accepted bonds do not share any vertex, so every thread reads and writes different entries
-    of the topology arrays, apart from reading triangles that no thread changes.
-*/
-__global__ void gpu_mesh_flip_apply_kernel(group_storage<4>* d_bonds,
-                                           group_storage<3>* d_triangles,
-                                           uint2* d_neigh_bonds,
-                                           uint3* d_neigh_triangles,
-                                           const unsigned int* d_accepted,
-                                           const unsigned int n_bonds)
+//! Collect the triangles, bonds and vertices around every candidate bond
+__global__ void gpu_mesh_flip_neighbors_kernel(unsigned int* d_candidates,
+                                               unsigned int* d_flip_vertices,
+                                               unsigned int* d_flip_triangles,
+                                               unsigned int* d_flip_bonds,
+                                               const group_storage<4>* d_bonds,
+                                               const group_storage<3>* d_triangles,
+                                               const uint2* d_neigh_bonds,
+                                               const uint3* d_neigh_triangles,
+                                               const unsigned int n_bonds)
     {
     const unsigned int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n_bonds || !d_accepted[i])
+    if (i >= n_bonds || !d_candidates[i])
         return;
 
     unsigned int tr_idx[6];
@@ -186,7 +184,10 @@ __global__ void gpu_mesh_flip_apply_kernel(group_storage<4>* d_bonds,
             for (unsigned int kk = 2; kk < counter - 2; kk++)
                 {
                 if (tic == tr_idx[kk])
+                    {
+                    d_candidates[i] = 0;
                     return;
+                    }
                 }
 
             unsigned int vertex = 1;
@@ -201,6 +202,42 @@ __global__ void gpu_mesh_flip_apply_kernel(group_storage<4>* d_bonds,
             counter++;
             }
         }
+
+    for (unsigned int k = 0; k < 8; k++)
+        d_flip_vertices[k * n_bonds + i] = v_idx[k];
+    for (unsigned int k = 0; k < 6; k++)
+        d_flip_triangles[k * n_bonds + i] = tr_idx[k];
+    for (unsigned int k = 0; k < 4; k++)
+        d_flip_bonds[k * n_bonds + i] = b_idx[k];
+    }
+
+//! Flip the accepted bonds
+/*! The accepted bonds do not share any vertex, so every thread writes different entries of the
+    topology arrays. The neighborhoods are the output of gpu_mesh_flip_neighbors_kernel.
+*/
+__global__ void gpu_mesh_flip_apply_kernel(group_storage<4>* d_bonds,
+                                           group_storage<3>* d_triangles,
+                                           uint2* d_neigh_bonds,
+                                           uint3* d_neigh_triangles,
+                                           const unsigned int* d_accepted,
+                                           const unsigned int* d_flip_vertices,
+                                           const unsigned int* d_flip_triangles,
+                                           const unsigned int* d_flip_bonds,
+                                           const unsigned int n_bonds)
+    {
+    const unsigned int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n_bonds || !d_accepted[i])
+        return;
+
+    unsigned int tr_idx[6];
+    unsigned int b_idx[4];
+    unsigned int v_idx[8];
+    for (unsigned int k = 0; k < 8; k++)
+        v_idx[k] = d_flip_vertices[k * n_bonds + i];
+    for (unsigned int k = 0; k < 6; k++)
+        tr_idx[k] = d_flip_triangles[k * n_bonds + i];
+    for (unsigned int k = 0; k < 4; k++)
+        b_idx[k] = d_flip_bonds[k * n_bonds + i];
 
     // flip the bond
     if (v_idx[2] > v_idx[3])
@@ -344,11 +381,44 @@ cudaError_t gpu_mesh_flip_candidates(unsigned int* d_candidates,
     return cudaSuccess;
     }
 
+cudaError_t gpu_mesh_flip_neighbors(unsigned int* d_candidates,
+                                    unsigned int* d_flip_vertices,
+                                    unsigned int* d_flip_triangles,
+                                    unsigned int* d_flip_bonds,
+                                    const group_storage<4>* d_bonds,
+                                    const group_storage<3>* d_triangles,
+                                    const uint2* d_neigh_bonds,
+                                    const uint3* d_neigh_triangles,
+                                    const unsigned int n_bonds,
+                                    const unsigned int block_size)
+    {
+    unsigned int max_block_size;
+    cudaFuncAttributes attr;
+    cudaFuncGetAttributes(&attr, (const void*)gpu_mesh_flip_neighbors_kernel);
+    max_block_size = attr.maxThreadsPerBlock;
+
+    unsigned int run_block_size = min(block_size, max_block_size);
+    gpu_mesh_flip_neighbors_kernel<<<n_bonds / run_block_size + 1, run_block_size>>>(
+        d_candidates,
+        d_flip_vertices,
+        d_flip_triangles,
+        d_flip_bonds,
+        d_bonds,
+        d_triangles,
+        d_neigh_bonds,
+        d_neigh_triangles,
+        n_bonds);
+    return cudaSuccess;
+    }
+
 cudaError_t gpu_mesh_flip_apply(group_storage<4>* d_bonds,
                                 group_storage<3>* d_triangles,
                                 uint2* d_neigh_bonds,
                                 uint3* d_neigh_triangles,
                                 const unsigned int* d_accepted,
+                                const unsigned int* d_flip_vertices,
+                                const unsigned int* d_flip_triangles,
+                                const unsigned int* d_flip_bonds,
                                 const unsigned int n_bonds,
                                 const unsigned int block_size)
     {
@@ -363,6 +433,9 @@ cudaError_t gpu_mesh_flip_apply(group_storage<4>* d_bonds,
                                                              d_neigh_bonds,
                                                              d_neigh_triangles,
                                                              d_accepted,
+                                                             d_flip_vertices,
+                                                             d_flip_triangles,
+                                                             d_flip_bonds,
                                                              n_bonds);
     return cudaSuccess;
     }

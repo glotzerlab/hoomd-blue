@@ -45,8 +45,13 @@ class PYBIND11_EXPORT MeshDynamicBondUpdaterGPU : public MeshDynamicBondUpdater
     GPUArray<unsigned int> m_selected;   //!< Nonzero if a bond is selected in the current round
     GPUArray<unsigned int> m_candidates; //!< Nonzero if a bond is a candidate or accepted
 
+    GPUArray<unsigned int> m_flip_vertices;  //!< 8 vertex tags around every candidate bond
+    GPUArray<unsigned int> m_flip_triangles; //!< 6 triangles around every candidate bond
+    GPUArray<unsigned int> m_flip_bonds;     //!< 4 bonds around every candidate bond
+
     std::shared_ptr<Autotuner<1>> m_tuner_select;    //!< Autotuner for selecting and claiming
     std::shared_ptr<Autotuner<1>> m_tuner_candidate; //!< Autotuner for finding candidates
+    std::shared_ptr<Autotuner<1>> m_tuner_neighbors; //!< Autotuner for the neighborhoods
     std::shared_ptr<Autotuner<1>> m_tuner_flip;      //!< Autotuner for flipping bonds
 
     //! Resize the per bond and per vertex arrays to the current system size
@@ -57,6 +62,9 @@ class PYBIND11_EXPORT MeshDynamicBondUpdaterGPU : public MeshDynamicBondUpdater
 
     //! Keep the selected bonds that are independent and can be flipped
     void findCandidates();
+
+    //! Collect the triangles, bonds and vertices around the candidates
+    void findNeighborhoods();
 
     //! Accept or reject the candidates on the host, returns the number of accepted flips
     unsigned int acceptFlips(uint64_t timestep, unsigned int round);
