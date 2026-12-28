@@ -148,6 +148,7 @@ set(_md_headers
     ManifoldPrimitive.h
     ManifoldSphere.h
     MeshDynamicBondUpdater.h
+    MeshDynamicBondUpdaterGPU.h
     MeshForceCompute.h
     MolecularForceCompute.h
     MuellerPlatheFlowEnum.h
@@ -237,6 +238,8 @@ if (ENABLE_GPU)
         HarmonicImproperForceGPU.cu
         HelfrichMeshForceComputeGPU.cc
         HelfrichMeshForceComputeGPU.cu
+        MeshDynamicBondUpdaterGPU.cc
+        MeshDynamicBondUpdaterGPU.cu
         LeesEdwardsBoxDeformerGPU.cu
         MolecularForceCompute.cu
         MuellerPlatheFlowGPU.cc
@@ -313,6 +316,7 @@ if (ENABLE_GPU)
         HarmonicImproperForceGPU.cuh
         HelfrichMeshForceComputeGPU.h
         HelfrichMeshForceComputeGPU.cuh
+        MeshDynamicBondUpdaterGPU.cuh
         LeesEdwardsBoxDeformerGPU.cuh
         MolecularForceCompute.cuh
         MuellerPlatheFlowGPU.h

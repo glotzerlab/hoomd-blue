@@ -271,6 +271,7 @@ void export_PotentialMeshBondTetherGPU(pybind11::module& m);
 
 void export_BendingRigidityMeshForceComputeGPU(pybind11::module& m);
 void export_HelfrichMeshForceComputeGPU(pybind11::module& m);
+void export_MeshDynamicBondUpdaterGPU(pybind11::module& m);
 void export_VolumeConservationMeshForceComputeGPU(pybind11::module& m);
 void export_AreaConservationMeshForceComputeGPU(pybind11::module& m);
 void export_TriangleAreaConservationMeshForceComputeGPU(pybind11::module& m);
@@ -533,6 +534,7 @@ PYBIND11_MODULE(_md, m)
 
     export_BendingRigidityMeshForceComputeGPU(m);
     export_HelfrichMeshForceComputeGPU(m);
+    export_MeshDynamicBondUpdaterGPU(m);
     export_VolumeConservationMeshForceComputeGPU(m);
     export_AreaConservationMeshForceComputeGPU(m);
     export_TriangleAreaConservationMeshForceComputeGPU(m);
