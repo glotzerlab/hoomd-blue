@@ -130,7 +130,7 @@ void MeshDynamicBondUpdaterGPU::selectBonds(uint64_t timestep, unsigned int roun
         access_mode::read);
 
     m_tuner_select->begin();
-    kernel::gpu_mesh_flip_select_claim(d_selected.data,
+    kernel::gpu_mesh_flip_select_and_claim(d_selected.data,
                                        d_claims.data,
                                        static_cast<unsigned int>(m_claims.getNumElements()),
                                        d_bonds.data,

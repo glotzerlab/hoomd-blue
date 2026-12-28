@@ -227,46 +227,46 @@ __global__ void gpu_mesh_flip_apply_kernel(group_storage<4>* d_bonds,
     d_triangles[tr_idx[1]].tag[1] = v_idx[2];
     d_triangles[tr_idx[1]].tag[2] = v_idx[3];
 
-    if (d_bonds.data[b_idx[0]].tag[2] == v_idx[4])
-        d_bonds.data[b_idx[0]].tag[3] = v_idx[3];
+    if (d_bonds[b_idx[0]].tag[2] == v_idx[4])
+        d_bonds[b_idx[0]].tag[3] = v_idx[3];
     else
-        d_bonds.data[b_idx[0]].tag[2] = v_idx[3];
+        d_bonds[b_idx[0]].tag[2] = v_idx[3];
 
-    if (d_bonds.data[b_idx[1]].tag[2] == v_idx[5])
-        d_bonds.data[b_idx[1]].tag[3] = v_idx[3];
+    if (d_bonds[b_idx[1]].tag[2] == v_idx[5])
+        d_bonds[b_idx[1]].tag[3] = v_idx[3];
     else
-        d_bonds.data[b_idx[1]].tag[2] = v_idx[3];
+        d_bonds[b_idx[1]].tag[2] = v_idx[3];
 
-    if (d_bonds.data[b_idx[2]].tag[2] == v_idx[6])
-        d_bonds.data[b_idx[2]].tag[3] = v_idx[2];
+    if (d_bonds[b_idx[2]].tag[2] == v_idx[6])
+        d_bonds[b_idx[2]].tag[3] = v_idx[2];
     else
-        d_bonds.data[b_idx[2]].tag[2] = v_idx[2];
+        d_bonds[b_idx[2]].tag[2] = v_idx[2];
 
-    if (d_bonds.data[b_idx[3]].tag[2] == v_idx[7])
-        d_bonds.data[b_idx[3]].tag[3] = v_idx[2];
+    if (d_bonds[b_idx[3]].tag[2] == v_idx[7])
+        d_bonds[b_idx[3]].tag[3] = v_idx[2];
     else
-        d_bonds.data[b_idx[3]].tag[2] = v_idx[2];
+        d_bonds[b_idx[3]].tag[2] = v_idx[2];
 
-	d_neigh_bonds.data[b_idx[0]].x = tr_idx[0];
-	d_neigh_bonds.data[b_idx[0]].y = tr_idx[2];
+	d_neigh_bonds[b_idx[0]].x = tr_idx[0];
+	d_neigh_bonds[b_idx[0]].y = tr_idx[2];
 
-	d_neigh_bonds.data[b_idx[2]].x = tr_idx[0];
-	d_neigh_bonds.data[b_idx[2]].y = tr_idx[4];
+	d_neigh_bonds[b_idx[2]].x = tr_idx[0];
+	d_neigh_bonds[b_idx[2]].y = tr_idx[4];
 
-	d_neigh_bonds.data[b_idx[1]].x = tr_idx[1];
-	d_neigh_bonds.data[b_idx[1]].y = tr_idx[3];
+	d_neigh_bonds[b_idx[1]].x = tr_idx[1];
+	d_neigh_bonds[b_idx[1]].y = tr_idx[3];
 
-	d_neigh_bonds.data[b_idx[3]].x = tr_idx[1];
-	d_neigh_bonds.data[b_idx[3]].y = tr_idx[5];
+	d_neigh_bonds[b_idx[3]].x = tr_idx[1];
+	d_neigh_bonds[b_idx[3]].y = tr_idx[5];
 
 	// Update bond neighbors list for the two triangles
-	d_neigh_triags.data[tr_idx[0]].x = i;
-	d_neigh_triags.data[tr_idx[0]].y = b_idx[0];
-	d_neigh_triags.data[tr_idx[0]].z = b_idx[2];
+	d_neigh_triangles[tr_idx[0]].x = i;
+	d_neigh_triangles[tr_idx[0]].y = b_idx[0];
+	d_neigh_triangles[tr_idx[0]].z = b_idx[2];
 
-	d_neigh_triags.data[tr_idx[1]].x = i;
-	d_neigh_triags.data[tr_idx[1]].y = b_idx[1];
-	d_neigh_triags.data[tr_idx[1]].z = b_idx[3];
+	d_neigh_triangles[tr_idx[1]].x = i;
+	d_neigh_triangles[tr_idx[1]].y = b_idx[1];
+	d_neigh_triangles[tr_idx[1]].z = b_idx[3];
     }
 
 //! Limit the block size to the maximum the kernel supports
@@ -297,7 +297,7 @@ cudaError_t gpu_mesh_flip_select_and_claim(unsigned int* d_selected,
     max_block_size = attr.maxThreadsPerBlock;
 
     unsigned int run_block_size = min(block_size, max_block_size);
-    gpu_mesh_flip_select_claim_kernel<<<n_bonds / run_block_size + 1, run_block_size>>>(d_selected,
+    gpu_mesh_flip_select_and_claim_kernel<<<n_bonds / run_block_size + 1, run_block_size>>>(d_selected,
                                                                     d_claims,
                                                                     d_bonds,
                                                                     n_bonds,
