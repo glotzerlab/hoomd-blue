@@ -581,8 +581,6 @@ PYBIND11_MODULE(_md, m)
     export_PotentialExternalWallMorseGPU(m);
 #endif
 
-#endif
-
     export_IntegratorTwoStep(m);
     export_IntegrationMethodTwoStep(m);
     export_ZeroMomentumUpdater(m);
