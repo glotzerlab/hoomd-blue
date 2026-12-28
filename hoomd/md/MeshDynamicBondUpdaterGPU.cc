@@ -32,15 +32,6 @@ MeshDynamicBondUpdaterGPU::MeshDynamicBondUpdaterGPU(std::shared_ptr<SystemDefin
         throw std::runtime_error("Creating a MeshDynamicBondUpdaterGPU with no GPU.");
         }
 
-    auto make_tuner = [this](const std::string& name)
-    {
-        return std::make_shared<Autotuner<1>>(
-            std::vector<std::vector<unsigned int>> {
-                AutotunerBase::makeBlockSizeRange(m_exec_conf)},
-            m_exec_conf,
-            name);
-    };
-
     m_tuner_select.reset(new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
                                          m_exec_conf,
                                          "mesh_bond_select"));
