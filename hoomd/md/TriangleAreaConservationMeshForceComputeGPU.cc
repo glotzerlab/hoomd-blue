@@ -46,6 +46,11 @@ TriangleAreaConservationMeshForceComputeGPU::TriangleAreaConservationMeshForceCo
                                    m_exec_conf,
                                    "taconstraint_force"));
     m_autotuners.push_back(m_tuner);
+
+    m_tuner_energy_diff.reset(new Autotuner<1>({AutotunerBase::makeBlockSizeRange(m_exec_conf)},
+                                               m_exec_conf,
+                                               "taconstraint_energy_diff"));
+    m_autotuners.push_back(m_tuner_energy_diff);
     }
 
 void TriangleAreaConservationMeshForceComputeGPU::computeForces(uint64_t timestep)
@@ -99,6 +104,47 @@ void TriangleAreaConservationMeshForceComputeGPU::computeForces(uint64_t timeste
     if (this->m_exec_conf->isCUDAErrorCheckingEnabled())
         CHECK_CUDA_ERROR();
     m_tuner->end();
+    }
+
+void TriangleAreaConservationMeshForceComputeGPU::addEnergyDiffGPU(
+    const GPUArray<Scalar>& energy_diff,
+    const GPUArray<unsigned int>& candidates,
+    const GPUArray<unsigned int>& flip_vertices)
+    {
+    ArrayHandle<Scalar> d_energy_diff(energy_diff,
+                                      access_location::device,
+                                      access_mode::readwrite);
+    ArrayHandle<unsigned int> d_candidates(candidates,
+                                           access_location::device,
+                                           access_mode::read);
+    ArrayHandle<unsigned int> d_flip_vertices(flip_vertices,
+                                              access_location::device,
+                                              access_mode::read);
+    ArrayHandle<typeval_t> d_typeval(m_mesh_data->getMeshBondData()->getTypeValArray(),
+                                     access_location::device,
+                                     access_mode::read);
+    ArrayHandle<unsigned int> d_rtag(m_pdata->getRTags(),
+                                     access_location::device,
+                                     access_mode::read);
+    ArrayHandle<Scalar4> d_pos(m_pdata->getPositions(), access_location::device, access_mode::read);
+    ArrayHandle<triangle_area_conservation_param_t> d_params(m_params,
+                                                             access_location::device,
+                                                             access_mode::read);
+
+    m_tuner_energy_diff->begin();
+    kernel::gpu_compute_TriangleAreaConservation_energy_diff(d_energy_diff.data,
+                                                             d_candidates.data,
+                                                             d_flip_vertices.data,
+                                                             d_typeval.data,
+                                                             d_rtag.data,
+                                                             d_pos.data,
+                                                             m_pdata->getGlobalBox(),
+                                                             d_params.data,
+                                                             m_mesh_data->getMeshBondData()->getN(),
+                                                             m_tuner_energy_diff->getParam()[0]);
+    if (m_exec_conf->isCUDAErrorCheckingEnabled())
+        CHECK_CUDA_ERROR();
+    m_tuner_energy_diff->end();
     }
 
 void TriangleAreaConservationMeshForceComputeGPU::computeArea()

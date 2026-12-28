@@ -49,6 +49,8 @@ class PYBIND11_EXPORT MeshDynamicBondUpdaterGPU : public MeshDynamicBondUpdater
     GPUArray<unsigned int> m_flip_triangles; //!< 6 triangles around every candidate bond
     GPUArray<unsigned int> m_flip_bonds;     //!< 4 bonds around every candidate bond
 
+    GPUArray<Scalar> m_energy_diff; //!< Energy differences computed on the GPU for every bond
+
     std::shared_ptr<Autotuner<1>> m_tuner_select;    //!< Autotuner for selecting and claiming
     std::shared_ptr<Autotuner<1>> m_tuner_candidate; //!< Autotuner for finding candidates
     std::shared_ptr<Autotuner<1>> m_tuner_neighbors; //!< Autotuner for the neighborhoods
@@ -65,6 +67,9 @@ class PYBIND11_EXPORT MeshDynamicBondUpdaterGPU : public MeshDynamicBondUpdater
 
     //! Collect the triangles, bonds and vertices around the candidates
     void findNeighborhoods();
+
+    //! Sum the energy differences of the potentials that compute them on the GPU
+    void computeEnergyDiffs();
 
     //! Accept or reject the candidates on the host, returns the number of accepted flips
     unsigned int acceptFlips(uint64_t timestep, unsigned int round);

@@ -45,11 +45,21 @@ class PYBIND11_EXPORT TriangleAreaConservationMeshForceComputeGPU
         return pybind11::array(m_mesh_data->getMeshTriangleData()->getNTypes(), h_area.data);
         }
 
+    bool hasEnergyDiffGPU() override
+        {
+        return true;
+        }
+
+    void addEnergyDiffGPU(const GPUArray<Scalar>& energy_diff,
+                          const GPUArray<unsigned int>& candidates,
+                          const GPUArray<unsigned int>& flip_vertices) override;
+
     protected:
     unsigned int m_block_size; //!< block size for partial sum memory
     unsigned int m_num_blocks; //!< number of memory blocks reserved for partial sum memory
 
     std::shared_ptr<Autotuner<1>> m_tuner; //!< Autotuner for block size
+    std::shared_ptr<Autotuner<1>> m_tuner_energy_diff; //!< Autotuner for the energy differences
     GPUArray<unsigned int> m_flags;        //!< Flags set during the kernel execution
 
     GPUArray<Scalar> m_partial_sum; //!< memory space for partial sum over area

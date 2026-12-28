@@ -62,6 +62,17 @@ class PYBIND11_EXPORT MeshForceCompute : public ForceCompute
         return 0;
         };
 
+    //! Whether the energy differences of bond flips can be computed on the GPU (remove later)
+    virtual bool hasEnergyDiffGPU()
+        {
+        return false;
+        }
+
+    //! Add the energy differences of all candidate flips on the GPU (maybe combine with energyDiff later)
+    virtual void addEnergyDiffGPU(const GPUArray<Scalar>& energy_diff,
+                                  const GPUArray<unsigned int>& candidates,
+                                  const GPUArray<unsigned int>& flip_vertices) { };
+
     virtual void postcomputeParameter(unsigned int idx_a,
                                       unsigned int idx_b,
                                       unsigned int idx_c,

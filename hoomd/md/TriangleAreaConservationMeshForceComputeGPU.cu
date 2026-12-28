@@ -230,6 +230,70 @@ cudaError_t gpu_compute_TriangleAreaConservation_force(Scalar4* d_force,
     return cudaSuccess;
     }
 
+//! Add the energy difference of every candidate flip
+__global__ void gpu_compute_TriangleAreaConservation_energy_diff_kernel(
+    Scalar* d_energy_diff,
+    const unsigned int* d_candidates,
+    const unsigned int* d_flip_vertices,
+    const typeval_union* d_typeval,
+    const unsigned int* d_rtag,
+    const Scalar4* d_pos,
+    const BoxDim box,
+    const triangle_area_conservation_param_t* d_params,
+    const unsigned int n_bonds)
+    {
+    const unsigned int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n_bonds || !d_candidates[i])
+        return;
+
+    Scalar3 pos[4];
+    for (unsigned int k = 0; k < 4; k++)
+        {
+        const Scalar4 postype = d_pos[d_rtag[d_flip_vertices[k * n_bonds + i]]];
+        pos[k] = make_scalar3(postype.x, postype.y, postype.z);
+        }
+
+    const Scalar3 dac = box.minImage(pos[0] - pos[2]);
+    const Scalar3 dad = box.minImage(pos[0] - pos[3]);
+    const Scalar3 dbc = box.minImage(pos[1] - pos[2]);
+    const Scalar3 dbd = box.minImage(pos[1] - pos[3]);
+
+    d_energy_diff[i] += triangleAreaEnergyDiff(dac, dad, dbc, dbd, d_params[d_typeval[i].type]);
+    }
+
+cudaError_t
+gpu_compute_TriangleAreaConservation_energy_diff(Scalar* d_energy_diff,
+                                                 const unsigned int* d_candidates,
+                                                 const unsigned int* d_flip_vertices,
+                                                 const typeval_union* d_typeval,
+                                                 const unsigned int* d_rtag,
+                                                 const Scalar4* d_pos,
+                                                 const BoxDim& box,
+                                                 const triangle_area_conservation_param_t* d_params,
+                                                 const unsigned int n_bonds,
+                                                 const unsigned int block_size)
+    {
+    unsigned int max_block_size;
+    cudaFuncAttributes attr;
+    cudaFuncGetAttributes(&attr,
+                          (const void*)gpu_compute_TriangleAreaConservation_energy_diff_kernel);
+    max_block_size = attr.maxThreadsPerBlock;
+
+    unsigned int run_block_size = min(block_size, max_block_size);
+
+    gpu_compute_TriangleAreaConservation_energy_diff_kernel<<<n_bonds / run_block_size + 1,
+                                                              run_block_size>>>(d_energy_diff,
+                                                                                d_candidates,
+                                                                                d_flip_vertices,
+                                                                                d_typeval,
+                                                                                d_rtag,
+                                                                                d_pos,
+                                                                                box,
+                                                                                d_params,
+                                                                                n_bonds);
+    return cudaSuccess;
+    }
+
     } // end namespace kernel
     } // end namespace md
     } // end namespace hoomd

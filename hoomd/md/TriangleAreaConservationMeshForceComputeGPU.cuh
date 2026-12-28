@@ -35,6 +35,19 @@ cudaError_t gpu_compute_TriangleAreaConservation_force(Scalar4* d_force,
                                                        triangle_area_conservation_param_t* d_params,
                                                        const unsigned int n_triangle_type,
                                                        int block_size);
+
+//! Add the energy differences of the candidate flips for TriangleAreaConservationMeshForceComputeGPU
+cudaError_t
+gpu_compute_TriangleAreaConservation_energy_diff(Scalar* d_energy_diff,
+                                                 const unsigned int* d_candidates,
+                                                 const unsigned int* d_flip_vertices,
+                                                 const typeval_union* d_typeval,
+                                                 const unsigned int* d_rtag,
+                                                 const Scalar4* d_pos,
+                                                 const BoxDim& box,
+                                                 const triangle_area_conservation_param_t* d_params,
+                                                 const unsigned int n_bonds,
+                                                 const unsigned int block_size);
     } // end namespace kernel
     } // end namespace md
     } // end namespace hoomd

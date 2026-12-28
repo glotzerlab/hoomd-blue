@@ -83,6 +83,7 @@ void MeshDynamicBondUpdaterGPU::update(uint64_t timestep)
         selectBonds(timestep, round);
         findCandidates();
         findNeighborhoods();
+        computeEnergyDiffs();
 
         if (acceptFlips(timestep, round) > 0)
             {
@@ -112,6 +113,8 @@ void MeshDynamicBondUpdaterGPU::resizeArrays()
         m_flip_triangles.swap(flip_triangles);
         GPUArray<unsigned int> flip_bonds(4 * n_bonds, m_exec_conf);
         m_flip_bonds.swap(flip_bonds);
+        GPUArray<Scalar> energy_diff(n_bonds, m_exec_conf);
+        m_energy_diff.swap(energy_diff);
         }
 
     if (m_claims.getNumElements() != n_tags)
@@ -244,14 +247,18 @@ void MeshDynamicBondUpdaterGPU::findNeighborhoods()
     m_tuner_neighbors->end();
     }
 
-/*! The acceptance runs on the host, one candidate after the other. Potentials with a global
-    constraint, such as the area or volume conservation, depend on the flips accepted before, and
-    some potentials pass information from energyDiff to postcomputeParameter.
+void MeshDynamicBondUpdaterGPU::computeEnergyDiffs() // temporarily
+    {
+    m_energy_diff.zeroFill();
 
-    On return, m_candidates is nonzero only for the accepted bonds.
+    for (auto& force : m_forces)
+        {
+        if (force->hasEnergyDiffGPU())
+            force->addEnergyDiffGPU(m_energy_diff, m_candidates, m_flip_vertices);
+        }
+    }
 
-    \returns the number of accepted flips
-*/
+
 unsigned int MeshDynamicBondUpdaterGPU::acceptFlips(uint64_t timestep, unsigned int round)
     {
     ArrayHandle<unsigned int> h_candidates(m_candidates,
@@ -264,6 +271,8 @@ unsigned int MeshDynamicBondUpdaterGPU::acceptFlips(uint64_t timestep, unsigned 
     ArrayHandle<unsigned int> h_flip_vertices(m_flip_vertices,
                                               access_location::host,
                                               access_mode::read);
+
+    ArrayHandle<Scalar> h_energy_diff(m_energy_diff, access_location::host, access_mode::read);
 
     bool have_to_check_surrounding = false;
     for (auto& force : m_forces)
@@ -283,14 +292,20 @@ unsigned int MeshDynamicBondUpdaterGPU::acceptFlips(uint64_t timestep, unsigned 
             idx[k] = h_rtag.data[h_flip_vertices.data[k * n_bonds + i]];
         const unsigned int type_id = h_typeval.data[i].type;
 
-        Scalar energy_difference = 0;
+        // potentials without a GPU kernel are evaluated here
+        Scalar energy_difference = h_energy_diff.data[i];
         for (auto& force : m_forces)
-            energy_difference += force->energyDiff(idx[0], idx[1], idx[2], idx[3], type_id);
+            {
+            if (!force->hasEnergyDiffGPU())
+                energy_difference += force->energyDiff(idx[0], idx[1], idx[2], idx[3], type_id);
+            }
 
         if (have_to_check_surrounding)
             {
             for (auto& force : m_forces)
                 {
+                if (force->hasEnergyDiffGPU())
+                    continue;
                 energy_difference += force->energyDiffSurrounding(idx[0],
                                                                   idx[1],
                                                                   idx[2],
