@@ -102,6 +102,7 @@ void export_HelfrichMeshForceCompute(pybind11::module& m);
 void export_VolumeConservationMeshForceCompute(pybind11::module& m);
 void export_AreaConservationMeshForceCompute(pybind11::module& m);
 void export_TriangleAreaConservationMeshForceCompute(pybind11::module& m);
+void export_MeshDynamicBondUpdater(pybind11::module& m);
 
 void export_PotentialSpecialPairLJ(pybind11::module& m);
 void export_PotentialSpecialPairCoulomb(pybind11::module& m);
@@ -123,8 +124,6 @@ void export_PotentialExternalWallMorse(pybind11::module& m);
 
 void export_PotentialPairDPDThermoDPD(pybind11::module& m);
 void export_PotentialPairDPDThermoLJ(pybind11::module& m);
-
-void export_MeshDynamicBondUpdater(pybind11::module& m);
 
 void export_IntegratorTwoStep(pybind11::module& m);
 void export_IntegrationMethodTwoStep(pybind11::module& m);
@@ -271,10 +270,10 @@ void export_PotentialMeshBondTetherGPU(pybind11::module& m);
 
 void export_BendingRigidityMeshForceComputeGPU(pybind11::module& m);
 void export_HelfrichMeshForceComputeGPU(pybind11::module& m);
-void export_MeshDynamicBondUpdaterGPU(pybind11::module& m);
 void export_VolumeConservationMeshForceComputeGPU(pybind11::module& m);
 void export_AreaConservationMeshForceComputeGPU(pybind11::module& m);
 void export_TriangleAreaConservationMeshForceComputeGPU(pybind11::module& m);
+void export_MeshDynamicBondUpdaterGPU(pybind11::module& m);
 
 void export_PotentialSpecialPairLJGPU(pybind11::module& m);
 void export_PotentialSpecialPairCoulombGPU(pybind11::module& m);
@@ -463,6 +462,13 @@ PYBIND11_MODULE(_md, m)
     export_PotentialExternalWallGauss(m);
     export_PotentialExternalWallMorse(m);
 
+    // updaters
+    export_Thermostat(m);
+    export_MTTKThermostat(m);
+    export_BussiThermostat(m);
+    export_BerendsenThermostat(m);
+    export_MeshDynamicBondUpdater(m);
+
 #ifdef ENABLE_GPU
     export_NeighborListGPU(m);
     export_NeighborListGPUBinned(m);
@@ -534,10 +540,10 @@ PYBIND11_MODULE(_md, m)
 
     export_BendingRigidityMeshForceComputeGPU(m);
     export_HelfrichMeshForceComputeGPU(m);
-    export_MeshDynamicBondUpdaterGPU(m);
     export_VolumeConservationMeshForceComputeGPU(m);
     export_AreaConservationMeshForceComputeGPU(m);
     export_TriangleAreaConservationMeshForceComputeGPU(m);
+    export_MeshDynamicBondUpdaterGPU(m);
 
     export_PotentialSpecialPairLJGPU(m);
     export_PotentialSpecialPairCoulombGPU(m);
@@ -575,12 +581,7 @@ PYBIND11_MODULE(_md, m)
     export_PotentialExternalWallMorseGPU(m);
 #endif
 
-    // updaters
-    export_Thermostat(m);
-    export_MTTKThermostat(m);
-    export_BussiThermostat(m);
-    export_BerendsenThermostat(m);
-    export_MeshDynamicBondUpdater(m);
+#endif
 
     export_IntegratorTwoStep(m);
     export_IntegrationMethodTwoStep(m);
