@@ -36,6 +36,18 @@ cudaError_t gpu_compute_bending_rigidity_force(Scalar4* d_force,
                                                Scalar* d_params,
                                                const unsigned int n_bond_type,
                                                int block_size);
+
+//! Add the energy differences of the candidate flips for BendingRigidityMeshForceComputeGPU
+cudaError_t gpu_compute_bending_rigidity_energy_diff(Scalar* d_energy_diff,
+                                                     const unsigned int* d_candidates,
+                                                     const unsigned int* d_flip_vertices,
+                                                     const typeval_union* d_typeval,
+                                                     const unsigned int* d_rtag,
+                                                     const Scalar4* d_pos,
+                                                     const BoxDim& box,
+                                                     const Scalar* d_params,
+                                                     const unsigned int n_bonds,
+                                                     const unsigned int block_size);
     } // end namespace kernel
     } // end namespace md
     } // end namespace hoomd

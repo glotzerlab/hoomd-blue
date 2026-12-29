@@ -37,8 +37,18 @@ class PYBIND11_EXPORT BendingRigidityMeshForceComputeGPU : public BendingRigidit
     //! Destructor
     ~BendingRigidityMeshForceComputeGPU();
 
+    bool hasEnergyDiffGPU() override
+        {
+        return true;
+        }
+
+    void addEnergyDiffGPU(const GPUArray<Scalar>& energy_diff,
+                          const GPUArray<unsigned int>& candidates,
+                          const GPUArray<unsigned int>& flip_vertices) override;
+
     protected:
     std::shared_ptr<Autotuner<1>> m_tuner; //!< Autotuner
+    std::shared_ptr<Autotuner<1>> m_tuner_energy_diff; //!< Autotuner for the energy differences
 
     //! Actually compute the forces
     void computeForces(uint64_t timestep) override;

@@ -2,6 +2,7 @@
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
 #include "BendingRigidityMeshForceComputeGPU.cuh"
+#include "BendingRigidityMeshParameters.h"
 #include "hoomd/TextureTools.h"
 #include <cuda_runtime.h>
 
@@ -251,6 +252,77 @@ cudaError_t gpu_compute_bending_rigidity_force(Scalar4* d_force,
         d_params,
         n_bond_type);
 
+    return cudaSuccess;
+    }
+
+//! Add the energy difference of every candidate flip
+__global__ void
+gpu_compute_bending_rigidity_energy_diff_kernel(Scalar* d_energy_diff,
+                                                const unsigned int* d_candidates,
+                                                const unsigned int* d_flip_vertices,
+                                                const typeval_union* d_typeval,
+                                                const unsigned int* d_rtag,
+                                                const Scalar4* d_pos,
+                                                const BoxDim box,
+                                                const Scalar* d_params,
+                                                const unsigned int n_bonds)
+    {
+    const unsigned int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n_bonds || !d_candidates[i])
+        return;
+
+    Scalar3 pos[8];
+    for (unsigned int k = 0; k < 8; k++)
+        {
+        const Scalar4 postype = d_pos[d_rtag[d_flip_vertices[k * n_bonds + i]]];
+        pos[k] = make_scalar3(postype.x, postype.y, postype.z);
+        }
+
+    const Scalar K = d_params[d_typeval[i].type];
+
+    Scalar energy_diff = bendingRigidityEnergyDiff(pos[0], pos[1], pos[2], pos[3], box, K);
+    energy_diff += bendingRigidityEnergyDiffSurrounding(pos[0],
+                                                        pos[1],
+                                                        pos[2],
+                                                        pos[3],
+                                                        pos[4],
+                                                        pos[5],
+                                                        pos[6],
+                                                        pos[7],
+                                                        box,
+                                                        K);
+
+    d_energy_diff[i] += energy_diff;
+    }
+
+cudaError_t gpu_compute_bending_rigidity_energy_diff(Scalar* d_energy_diff,
+                                                     const unsigned int* d_candidates,
+                                                     const unsigned int* d_flip_vertices,
+                                                     const typeval_union* d_typeval,
+                                                     const unsigned int* d_rtag,
+                                                     const Scalar4* d_pos,
+                                                     const BoxDim& box,
+                                                     const Scalar* d_params,
+                                                     const unsigned int n_bonds,
+                                                     const unsigned int block_size)
+    {
+    unsigned int max_block_size;
+    cudaFuncAttributes attr;
+    cudaFuncGetAttributes(&attr, (const void*)gpu_compute_bending_rigidity_energy_diff_kernel);
+    max_block_size = attr.maxThreadsPerBlock;
+
+    unsigned int run_block_size = min(block_size, max_block_size);
+
+    gpu_compute_bending_rigidity_energy_diff_kernel<<<n_bonds / run_block_size + 1,
+                                                      run_block_size>>>(d_energy_diff,
+                                                                        d_candidates,
+                                                                        d_flip_vertices,
+                                                                        d_typeval,
+                                                                        d_rtag,
+                                                                        d_pos,
+                                                                        box,
+                                                                        d_params,
+                                                                        n_bonds);
     return cudaSuccess;
     }
 
