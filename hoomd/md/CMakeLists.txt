@@ -77,6 +77,7 @@ set(_md_headers
     AreaConservationMeshParameters.h
     AreaConservationMeshForceCompute.h
     BendingRigidityMeshForceCompute.h
+    BendingRigidityMeshParameters.h
     BondTablePotential.h
     BoxDeformer.h
     CommunicatorGrid.h

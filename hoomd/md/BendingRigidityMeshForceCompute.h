@@ -1,6 +1,7 @@
 // Copyright (c) 2009-2026 The Regents of the University of Michigan.
 // Part of HOOMD-blue, released under the BSD 3-Clause License.
 
+#include "BendingRigidityMeshParameters.h"
 #include "MeshForceCompute.h"
 
 #include <memory>
@@ -86,12 +87,6 @@ class PYBIND11_EXPORT BendingRigidityMeshForceCompute : public MeshForceCompute
 
     //! Actually compute the forces
     void computeForces(uint64_t timestep) override;
-
-    virtual Scalar calcEnergy(unsigned int idx_a,
-                              unsigned int idx_b,
-                              unsigned int idx_c,
-                              unsigned int idx_d,
-                              unsigned int type_id);
 
     Scalar energyDiff(unsigned int idx_a,
                       unsigned int idx_b,
